@@ -61,7 +61,11 @@
         <attr name="helperTextEnabled" format="boolean" />
     </declare-styleable>
 
+    <attr name="isSubHarmonic" format="boolean" />
     <declare-styleable name="ExpanderGraphPreference">
-        <attr name="isSubHarmonic" format="boolean" />
+        <attr name="isSubHarmonic" />
+    </declare-styleable>
+    <declare-styleable name="ExpanderSurface">
+        <attr name="isSubHarmonic" />
     </declare-styleable>
 </resources>

@@ -39,7 +39,10 @@ class ExpanderGraphPreference : Preference, SharedPreferences.OnSharedPreference
         ta.recycle()
 
         prefsFile = if (isSubHarmonic) Constants.PREF_SUBHARMONIC_EXPANDER else Constants.PREF_HARMONIC_EXPANDER
-        layoutResource = R.layout.preference_expander_graph
+        // Each variant inflates its own layout so the embedded ExpanderSurface
+        // reads the matching isSubHarmonic attr and draws a different graph.
+        layoutResource = if (isSubHarmonic) R.layout.preference_expander_graph_sub
+                         else R.layout.preference_expander_graph
     }
 
     private val expanderPrefs: SharedPreferences

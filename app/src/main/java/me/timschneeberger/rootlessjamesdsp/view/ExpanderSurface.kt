@@ -13,6 +13,7 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
 import androidx.core.content.withStyledAttributes
+import me.timschneeberger.rootlessjamesdsp.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -23,8 +24,7 @@ import kotlin.math.roundToInt
  */
 class ExpanderSurface @JvmOverloads constructor(
     context: Context,
-    attrs: AttributeSet? = null,
-    private val isSubHarmonic: Boolean = false
+    attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
     private val mBarPaint = Paint()
@@ -39,6 +39,7 @@ class ExpanderSurface @JvmOverloads constructor(
     private var mViewWidth = 0f
     private var mViewHeight = 0f
     private var mDensity = 1f
+    private val isSubHarmonic: Boolean
     private var mIsDarkMode = false
 
     private val padLeftProp = 16f / 800f
@@ -51,8 +52,6 @@ class ExpanderSurface @JvmOverloads constructor(
     private var mPlotWidth = 0f
     private var mPlotHeight = 0f
 
-    private val numBars = if (isSubHarmonic) 4 else 10
-    private val mGains = FloatArray(numBars) { 0f }
     private var mCrossoverHz = 2000f
     private var mMixPercent = 50f
     private var mEnabled = false
@@ -67,6 +66,8 @@ class ExpanderSurface @JvmOverloads constructor(
     /** Labels under each bar */
     private val barLabels: Array<String>
     private val barSubLabels: Array<String>
+    private val numBars: Int
+    private val mGains: FloatArray
 
     init {
         mDensity = context.resources.displayMetrics.density
@@ -75,15 +76,28 @@ class ExpanderSurface @JvmOverloads constructor(
 
         mAccentColor = getColor(android.R.attr.colorAccent)
 
+        // The variant flag lives on the view itself (each card inflates its
+        // own layout), so the two expanders get genuinely different graphs.
+        var sub = false
+        if (attrs != null) {
+            context.withStyledAttributes(attrs, R.styleable.ExpanderSurface) {
+                sub = getBoolean(R.styleable.ExpanderSurface_isSubHarmonic, false)
+            }
+        }
+        isSubHarmonic = sub
+
         if (isSubHarmonic) {
             // Only the three musically meaningful sub-octaves (f/2..f/4);
             // deeper divisions fall below audibility for typical bass.
             barLabels = arrayOf("f/2", "f/3", "f/4", "THD")
             barSubLabels = arrayOf("octave", "3rd", "4th", "Total")
+            numBars = 4
         } else {
             barLabels = arrayOf("H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10", "THD")
             barSubLabels = arrayOf("2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th", "Total")
+            numBars = 10
         }
+        mGains = FloatArray(numBars) { 0f }
 
         initPaints()
     }
