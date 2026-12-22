@@ -50,6 +50,8 @@ object Constants {
     const val ACTION_SAMPLE_RATE_UPDATED = BuildConfig.APPLICATION_ID + ".action.sample_rate.UPDATED"
     const val ACTION_PRESET_LOADED = BuildConfig.APPLICATION_ID + ".action.preset.LOADED"
     const val ACTION_GRAPHIC_EQ_CHANGED = BuildConfig.APPLICATION_ID + ".action.preferences.graphiceq.CHANGED"
+    /** Both EQ switches were set from outside their cards (graphic EQ to PEQ); the cards should reread them. */
+    const val ACTION_EQ_SWITCHES_CHANGED = BuildConfig.APPLICATION_ID + ".action.preferences.eq.SWITCHES_CHANGED"
     const val ACTION_PARAMETRIC_EQ_CHANGED = BuildConfig.APPLICATION_ID + ".action.preferences.parametriceq.CHANGED"
     const val ACTION_SQUIG_PEQ_CHANGED = BuildConfig.APPLICATION_ID + ".action.preferences.squigpeq.CHANGED"
     const val ACTION_SESSION_CHANGED = BuildConfig.APPLICATION_ID + ".action.session.CHANGED"

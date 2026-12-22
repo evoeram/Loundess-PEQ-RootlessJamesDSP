@@ -112,6 +112,17 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                         .roundToInt()
                     convolverStatusUpdater?.invoke()
                 }
+                Constants.ACTION_EQ_SWITCHES_CHANGED -> {
+                    // Converting the graphic EQ to the PEQ set both switches
+                    // behind these cards; show what is stored now.
+                    val prefName = preferenceManager.sharedPreferencesName
+                    if (prefName == Constants.PREF_GEQ || prefName == Constants.PREF_PEQ)
+                        for (i in 0 until preferenceScreen.preferenceCount) {
+                            (preferenceScreen.getPreference(i) as? SwitchPreferenceGroup)?.let { sw ->
+                                sw.setValue(preferenceManager.sharedPreferences?.getBoolean(sw.key, false) ?: false)
+                            }
+                        }
+                }
             }
         }
     }
@@ -137,6 +148,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         requireContext().registerLocalReceiver(receiver, IntentFilter().apply {
             addAction(Constants.ACTION_PRESET_LOADED)
             addAction(Constants.ACTION_REPORT_SAMPLE_RATE)
+            addAction(Constants.ACTION_EQ_SWITCHES_CHANGED)
         })
 
         when(args.getInt(BUNDLE_XML_RES)) {

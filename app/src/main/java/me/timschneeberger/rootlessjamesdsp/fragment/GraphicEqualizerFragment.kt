@@ -517,8 +517,10 @@ class GraphicEqualizerFragment : Fragment() {
 
     /**
      * Применяет результат конвертации к модулю Parametric EQ:
-     * очищает текущие полосы, записывает новые полосы + preamp в SharedPreferences
-     * и отправляет broadcast для моментального применения DSP-движком.
+     * очищает текущие полосы, записывает новые полосы + preamp в SharedPreferences,
+     * переключает PEQ включённым, а graphic EQ — выключенным (оба сразу —
+     * кривая применится дважды, они сливаются в один фильтр) и отправляет
+     * broadcast для моментального применения DSP-движком.
      */
     @SuppressLint("ApplySharedPref")
     private fun applyToPeq(result: GraphEqToPeqConverter.Result) {
@@ -528,15 +530,23 @@ class GraphicEqualizerFragment : Fragment() {
             bandList.add(band)
         }
 
-        // Запись в SharedPreferences (полная замена текущего PEQ)
+        // Запись в SharedPreferences (полная замена текущего PEQ + переключатели)
         requireContext().getSharedPreferences(Constants.PREF_PEQ, Context.MODE_PRIVATE)
             .edit()
             .putString(getString(R.string.key_peq_bands), bandList.serialize())
             .putFloat(getString(R.string.key_peq_preamp), result.preampDb.toFloat())
+            .putBoolean(getString(R.string.key_peq_enable), true)
+            .commit()
+        requireContext().getSharedPreferences(Constants.PREF_GEQ, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(getString(R.string.key_geq_enable), false)
             .commit()
 
-        // Уведомление DSP-движка и UI об изменении
+        // Уведомление DSP-движка и UI об изменении; карточки EQ перечитывают
+        // свои переключатели
         requireContext().sendLocalBroadcast(Intent(Constants.ACTION_PARAMETRIC_EQ_CHANGED))
+        requireContext().sendLocalBroadcast(Intent(Constants.ACTION_EQ_SWITCHES_CHANGED))
+        requireContext().sendLocalBroadcast(Intent(Constants.ACTION_PREFERENCES_UPDATED))
 
         requireContext().toast(getString(R.string.geq_convert_to_peq_applied, result.bands.size))
         Timber.d("Applied ${result.bands.size} PEQ filters, preamp=${result.preampDb}dB")
