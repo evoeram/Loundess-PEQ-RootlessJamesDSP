@@ -208,6 +208,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private var mediaProjectionStartIntent: Intent? = null
 
     // Processing
+    @Volatile
     private var recreateRecorderRequested = false
     private var recorderThread: Thread? = null
 
@@ -247,8 +248,12 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private var notificationSessions: Array<IEffectSession> = emptyArray()
 
     // Idle detection
+    @Volatile
     private var isProcessorIdle = false
+    @Volatile
     private var suspendOnIdle = false
+    // The processing thread sleeps here while idle and is poked when that may have changed
+    private val idleGate = IdleGate()
 
     // Exclude restricted apps flag
     private var excludeRestrictedSessions = false
@@ -270,6 +275,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private var smoothVolumeDb = 0.0
 
     // Termination flags
+    @Volatile
     private var isProcessorDisposing = false
     private var isServiceDisposing = false
 
@@ -285,7 +291,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private val blockedAppObserver = Observer<List<BlockedApp>?> {
         Timber.d("blockedAppObserver: Database changed; ignored=${!isRunning || loopbackCapture}")
         if (isRunning && !loopbackCapture)
-            recreateRecorderRequested = true
+            requestRecreate()
     }
 
     override fun onCreate() {
@@ -610,6 +616,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private val onSessionChangeListener = object : OnRootlessSessionChangeListener {
         override fun onSessionChanged(sessionList: HashMap<Int, IEffectSession>) {
             isProcessorIdle = sessionList.size == 0
+            idleGate.poke()
             Timber.d("onSessionChanged: isProcessorIdle=$isProcessorIdle")
 
             notificationSessions = sessionList.values.toTypedArray()
@@ -674,6 +681,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         when (key) {
             getString(R.string.key_powersave_suspend) -> {
                 suspendOnIdle = preferences.get<Boolean>(R.string.key_powersave_suspend)
+                idleGate.poke()
                 Timber.d("Suspend on idle set to $suspendOnIdle")
             }
             getString(R.string.key_session_exclude_restricted) -> {
@@ -743,6 +751,12 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         }
 
         recreateRecorderRequested = true
+        idleGate.poke()
+    }
+
+    private fun requestRecreate() {
+        recreateRecorderRequested = true
+        idleGate.poke()
     }
 
     // Start recording thread
@@ -1100,8 +1114,13 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                             track.playState != AudioTrack.PLAYSTATE_STOPPED)
                             track.stop()
 
+                        // Asleep until a session appears, a rebuild is asked for
+                        // or the thread is stopped (an interrupt ends the wait too)
                         try {
-                            Thread.sleep(50)
+                            idleGate.awaitWhile {
+                                isProcessorIdle && suspendOnIdle && !recreateRecorderRequested &&
+                                        !isProcessorDisposing
+                            }
                         }
                         catch(e: InterruptedException) {
                             break
@@ -1310,6 +1329,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             recorderThread = null
         }
         isProcessorDisposing = true
+        idleGate.poke()
         captureGeneration.incrementAndGet()
 
         // read()/write()/Future.get() непрерываемы: interrupt() из них не выводит.
