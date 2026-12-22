@@ -66,6 +66,11 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         Triple(R.id.card_psychoacousticbass, Constants.PREF_PSYCHOACOUSTIC_BASS, R.string.key_psycho_bass_enable),
         Triple(R.id.card_stereoimager, Constants.PREF_STEREO_IMAGER, R.string.key_stereo_imager_enable),
         Triple(R.id.card_diffsurround, Constants.PREF_DIFFSURROUND, R.string.key_diffsurround_enable),
+        Triple(R.id.card_viperbass, Constants.PREF_VIPERBASS, R.string.key_viper_bass_enable),
+        Triple(R.id.card_bassmono, Constants.PREF_BASSMONO, R.string.key_bass_mono_enable),
+        Triple(R.id.card_dynsystem, Constants.PREF_DYN_SYSTEM, R.string.key_dynsystem_enable),
+        Triple(R.id.card_tubesim, Constants.PREF_TUBESIM, R.string.key_tubesim_enable),
+        Triple(R.id.card_analogx, Constants.PREF_ANALOGX, R.string.key_analogx_enable),
         Triple(R.id.card_agc, Constants.PREF_AGC, R.string.key_agc_enable),
         Triple(R.id.card_cure, Constants.PREF_CURE, R.string.key_cure_enable),
         Triple(R.id.card_tape, Constants.PREF_TAPE, R.string.key_tape_enable),
@@ -235,6 +240,26 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             .replace(
                 R.id.card_diffsurround, PreferenceGroupFragment.newInstance(Constants.PREF_DIFFSURROUND,
                     R.xml.dsp_diffsurround_preferences
+                ))
+            .replace(
+                R.id.card_viperbass, PreferenceGroupFragment.newInstance(Constants.PREF_VIPERBASS,
+                    R.xml.dsp_viperbass_preferences
+                ))
+            .replace(
+                R.id.card_bassmono, PreferenceGroupFragment.newInstance(Constants.PREF_BASSMONO,
+                    R.xml.dsp_bassmono_preferences
+                ))
+            .replace(
+                R.id.card_dynsystem, PreferenceGroupFragment.newInstance(Constants.PREF_DYN_SYSTEM,
+                    R.xml.dsp_dynsystem_preferences
+                ))
+            .replace(
+                R.id.card_tubesim, PreferenceGroupFragment.newInstance(Constants.PREF_TUBESIM,
+                    R.xml.dsp_tubesim_preferences
+                ))
+            .replace(
+                R.id.card_analogx, PreferenceGroupFragment.newInstance(Constants.PREF_ANALOGX,
+                    R.xml.dsp_analogx_preferences
                 ))
             .replace(
                 R.id.card_agc, PreferenceGroupFragment.newInstance(Constants.PREF_AGC,

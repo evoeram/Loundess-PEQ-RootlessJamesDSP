@@ -12,6 +12,10 @@
 #include <Effects/psychoacoustic_bass.h>
 #include <Effects/stereo_imager.h>
 #include <Effects/diff_surround.h>
+#include <Effects/viper_bass.h>
+#include <Effects/tube_simulator.h>
+#include <Effects/analogx.h>
+#include <Effects/dynamic_system.h>
 #include <Effects/viper_agc.h>
 #include <Effects/cure.h>
 #include <Effects/tape.h>
@@ -39,6 +43,11 @@ typedef struct
     psychoacoustic_bass_t* psychoBass;
     stereo_imager_t* stereoImager;
     diff_surround_t* diffSurround;
+    viper_bass_t* viperBass;
+    viper_bass_t* bassMono;
+    tube_simulator_t* tubeSim;
+    analogx_t* analogX;
+    dynamic_system_t* dynSystem;
     viper_agc_t* viperAgc;
     cure_t* cure;
     tape_t* tape;

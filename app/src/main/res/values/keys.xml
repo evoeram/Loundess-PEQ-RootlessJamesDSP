@@ -274,6 +274,30 @@
     <string name="key_diffsurround_reverse" translatable="false">diffsurround_reverse</string>
     <string name="key_diffsurround_mix" translatable="false">diffsurround_mix</string>
     <string name="key_diffsurround_lp" translatable="false">diffsurround_lp</string>
+    <string name="key_viper_bass_enable" translatable="false">viper_bass_enable</string>
+    <string name="key_viper_bass_mode" translatable="false">viper_bass_mode</string>
+    <string name="key_viper_bass_freq" translatable="false">viper_bass_freq</string>
+    <string name="key_viper_bass_gain" translatable="false">viper_bass_gain</string>
+    <string name="key_viper_bass_antipop" translatable="false">viper_bass_antipop</string>
+    <string name="key_bass_mono_enable" translatable="false">bass_mono_enable</string>
+    <string name="key_bass_mono_mode" translatable="false">bass_mono_mode</string>
+    <string name="key_bass_mono_freq" translatable="false">bass_mono_freq</string>
+    <string name="key_bass_mono_gain" translatable="false">bass_mono_gain</string>
+    <string name="key_bass_mono_antipop" translatable="false">bass_mono_antipop</string>
+    <string name="key_tubesim_enable" translatable="false">tubesim_enable</string>
+    <string name="key_tubesim_model" translatable="false">tubesim_model</string>
+    <string name="key_tubesim_drive" translatable="false">tubesim_drive</string>
+    <string name="key_tubesim_mix" translatable="false">tubesim_mix</string>
+    <string name="key_analogx_enable" translatable="false">analogx_enable</string>
+    <string name="key_analogx_mode" translatable="false">analogx_mode</string>
+    <string name="key_dynsystem_enable" translatable="false">dynsystem_enable</string>
+    <string name="key_dynsystem_strength" translatable="false">dynsystem_strength</string>
+    <string name="key_dynsystem_x_low" translatable="false">dynsystem_x_low</string>
+    <string name="key_dynsystem_x_high" translatable="false">dynsystem_x_high</string>
+    <string name="key_dynsystem_y_low" translatable="false">dynsystem_y_low</string>
+    <string name="key_dynsystem_y_high" translatable="false">dynsystem_y_high</string>
+    <string name="key_dynsystem_side_low" translatable="false">dynsystem_side_low</string>
+    <string name="key_dynsystem_side_high" translatable="false">dynsystem_side_high</string>
 
     <string name="key_agc_enable" translatable="false">agc_enable</string>
     <string name="key_agc_target" translatable="false">agc_target</string>

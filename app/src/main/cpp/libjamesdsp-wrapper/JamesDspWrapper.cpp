@@ -127,6 +127,16 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_alloc(JNIEnv *e
     stereo_imager_init(self->stereoImager);
     self->diffSurround = new diff_surround_t();
     diff_surround_init(self->diffSurround);
+    self->viperBass = new viper_bass_t();
+    viper_bass_init(self->viperBass, false);
+    self->bassMono = new viper_bass_t();
+    viper_bass_init(self->bassMono, true);
+    self->tubeSim = new tube_simulator_t();
+    tube_simulator_init(self->tubeSim);
+    self->analogX = new analogx_t();
+    analogx_init(self->analogX);
+    self->dynSystem = new dynamic_system_t();
+    dynamic_system_init(self->dynSystem);
     self->viperAgc = new viper_agc_t();
     viper_agc_init(self->viperAgc);
     self->cure = new cure_t();
@@ -239,6 +249,21 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_free(JNIEnv *en
     delete wrapper->diffSurround;
     wrapper->diffSurround = nullptr;
 
+    delete wrapper->viperBass;
+    wrapper->viperBass = nullptr;
+
+    delete wrapper->bassMono;
+    wrapper->bassMono = nullptr;
+
+    delete wrapper->tubeSim;
+    wrapper->tubeSim = nullptr;
+
+    delete wrapper->analogX;
+    wrapper->analogX = nullptr;
+
+    delete wrapper->dynSystem;
+    wrapper->dynSystem = nullptr;
+
     delete wrapper->viperAgc;
     wrapper->viperAgc = nullptr;
 
@@ -342,24 +367,35 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setMonoDownmix(
     return true;
 }
 
-/* ViPER extras post-chain in the ViPER4Android relative order (psycho bass ->
- * FET comp -> Cure -> Field Surround -> DiffSurround -> Stereo Imager ->
- * Clarity -> AGC), before loudness/LUFS. Each stage bypasses itself when
- * disabled. */
+/* ViPER extras post-chain in the ViPER4Android relative order (bass group ->
+ * psycho bass -> FET comp -> Cure -> Field Surround -> DiffSurround -> Stereo
+ * Imager -> Clarity -> AGC -> tube -> AnalogX), before loudness/LUFS. Each
+ * stage bypasses itself when disabled. */
 static bool extrasActive(const JamesDspWrapper* wrapper)
 {
-    return (wrapper->psychoBass && wrapper->psychoBass->enabled) ||
+    return (wrapper->viperBass && wrapper->viperBass->enabled) ||
+           (wrapper->bassMono && wrapper->bassMono->enabled) ||
+           (wrapper->dynSystem && wrapper->dynSystem->enabled) ||
+           (wrapper->psychoBass && wrapper->psychoBass->enabled) ||
            (wrapper->fetCompressor && wrapper->fetCompressor->enabled) ||
            (wrapper->cure && wrapper->cure->enabled) ||
            (wrapper->fieldSurround && wrapper->fieldSurround->enabled) ||
            (wrapper->diffSurround && wrapper->diffSurround->enabled) ||
            (wrapper->stereoImager && wrapper->stereoImager->enabled) ||
            (wrapper->viperClarity && wrapper->viperClarity->enabled) ||
-           (wrapper->viperAgc && wrapper->viperAgc->enabled);
+           (wrapper->viperAgc && wrapper->viperAgc->enabled) ||
+           (wrapper->tubeSim && wrapper->tubeSim->enabled) ||
+           (wrapper->analogX && wrapper->analogX->enabled);
 }
 
 static void extrasProcess(const JamesDspWrapper* wrapper, float* data, size_t frames)
 {
+    if (wrapper->viperBass && wrapper->viperBass->enabled)
+        viper_bass_process_interleaved(wrapper->viperBass, data, frames);
+    if (wrapper->bassMono && wrapper->bassMono->enabled)
+        viper_bass_process_interleaved(wrapper->bassMono, data, frames);
+    if (wrapper->dynSystem && wrapper->dynSystem->enabled)
+        dynamic_system_process_interleaved(wrapper->dynSystem, data, frames);
     if (wrapper->psychoBass && wrapper->psychoBass->enabled)
         psychoacoustic_bass_process_interleaved(wrapper->psychoBass, data, frames);
     if (wrapper->fetCompressor && wrapper->fetCompressor->enabled)
@@ -376,6 +412,10 @@ static void extrasProcess(const JamesDspWrapper* wrapper, float* data, size_t fr
         viper_clarity_process_interleaved(wrapper->viperClarity, data, frames);
     if (wrapper->viperAgc && wrapper->viperAgc->enabled)
         viper_agc_process_interleaved(wrapper->viperAgc, data, frames);
+    if (wrapper->tubeSim && wrapper->tubeSim->enabled)
+        tube_simulator_process_interleaved(wrapper->tubeSim, data, frames);
+    if (wrapper->analogX && wrapper->analogX->enabled)
+        analogx_process_interleaved(wrapper->analogX, data, frames);
 }
 
 extern "C"
@@ -1720,6 +1760,78 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setDiffSurround
 
     LOGD("JamesDspWrapper::setDiffSurround: delay=%.1f ms, reverse=%d, mix=%.2f, lp=%.0f Hz, sr=%.0f",
          delayMs, (int)(reverse ? 1 : 0), wetDryMix, lpCutoffHz, sampleRate);
+    return true;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setViperBass(JNIEnv *env, jobject obj,
+    jlong self, jboolean enable, jdouble sampleRate, jint mode, jdouble freqHz,
+    jdouble gain, jboolean antiPop, jboolean mono)
+{
+    DECLARE_WRAPPER_B
+    viper_bass_t *b = mono ? wrapper->bassMono : wrapper->viperBass;
+    if (b == nullptr)
+        return false;
+
+    viper_bass_configure(b, sampleRate, (int)mode, freqHz, gain,
+                         antiPop ? 1 : 0);
+    viper_bass_set_enabled(b, enable ? true : false);
+
+    LOGD("JamesDspWrapper::setViperBass: mono=%d, mode=%d, freq=%.0f Hz, gain=%.2f, antiPop=%d, sr=%.0f",
+         (int)(mono ? 1 : 0), (int)mode, freqHz, gain, (int)(antiPop ? 1 : 0), sampleRate);
+    return true;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setTubeSimulator(JNIEnv *env, jobject obj,
+    jlong self, jboolean enable, jdouble sampleRate, jint model, jdouble drive,
+    jdouble mix)
+{
+    DECLARE_WRAPPER_B
+    if (wrapper->tubeSim == nullptr)
+        return false;
+
+    tube_simulator_configure(wrapper->tubeSim, sampleRate, (int)model, drive, mix);
+    tube_simulator_set_enabled(wrapper->tubeSim, enable ? true : false);
+
+    LOGD("JamesDspWrapper::setTubeSimulator: model=%d, drive=%.2f, mix=%.2f, sr=%.0f",
+         (int)model, drive, mix, sampleRate);
+    return true;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setAnalogX(JNIEnv *env, jobject obj,
+    jlong self, jboolean enable, jdouble sampleRate, jint mode)
+{
+    DECLARE_WRAPPER_B
+    if (wrapper->analogX == nullptr)
+        return false;
+
+    analogx_configure(wrapper->analogX, sampleRate, (int)mode);
+    analogx_set_enabled(wrapper->analogX, enable ? true : false);
+
+    LOGD("JamesDspWrapper::setAnalogX: mode=%d, sr=%.0f", (int)mode, sampleRate);
+    return true;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setDynamicSystem(JNIEnv *env, jobject obj,
+    jlong self, jboolean enable, jdouble sampleRate, jdouble strength,
+    jdouble xLowHz, jdouble xHighHz, jdouble yLowHz, jdouble yHighHz,
+    jdouble sideGainLow, jdouble sideGainHigh)
+{
+    DECLARE_WRAPPER_B
+    if (wrapper->dynSystem == nullptr)
+        return false;
+
+    dynamic_system_configure(wrapper->dynSystem, sampleRate, strength,
+                             xLowHz, xHighHz, yLowHz, yHighHz,
+                             sideGainLow, sideGainHigh);
+    dynamic_system_set_enabled(wrapper->dynSystem, enable ? true : false);
+
+    LOGD("JamesDspWrapper::setDynamicSystem: strength=%.2f, x=%.0f/%.0f, y=%.0f/%.0f, side=%.2f/%.2f, sr=%.0f",
+         strength, xLowHz, xHighHz, yLowHz, yHighHz, sideGainLow, sideGainHigh,
+         sampleRate);
     return true;
 }
 

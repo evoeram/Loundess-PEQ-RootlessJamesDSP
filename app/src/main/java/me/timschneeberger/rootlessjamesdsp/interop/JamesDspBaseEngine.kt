@@ -292,6 +292,40 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             val diffSurroundMix = cache.get(R.string.key_diffsurround_mix, 100f) / 100.0
             val diffSurroundLp = cache.get(R.string.key_diffsurround_lp, 0f).toDouble()
 
+            cache.select(Constants.PREF_VIPERBASS)
+            val viperBassEnabled = cache.get(R.string.key_viper_bass_enable, false)
+            val viperBassMode = cache.get(R.string.key_viper_bass_mode, "0").toInt()
+            val viperBassFreq = cache.get(R.string.key_viper_bass_freq, 60f).toDouble()
+            val viperBassGain = cache.get(R.string.key_viper_bass_gain, 50f) / 100.0
+            val viperBassAntiPop = cache.get(R.string.key_viper_bass_antipop, false)
+
+            cache.select(Constants.PREF_BASSMONO)
+            val bassMonoEnabled = cache.get(R.string.key_bass_mono_enable, false)
+            val bassMonoMode = cache.get(R.string.key_bass_mono_mode, "0").toInt()
+            val bassMonoFreq = cache.get(R.string.key_bass_mono_freq, 60f).toDouble()
+            val bassMonoGain = cache.get(R.string.key_bass_mono_gain, 50f) / 100.0
+            val bassMonoAntiPop = cache.get(R.string.key_bass_mono_antipop, false)
+
+            cache.select(Constants.PREF_TUBESIM)
+            val tubeSimEnabled = cache.get(R.string.key_tubesim_enable, false)
+            val tubeSimModel = cache.get(R.string.key_tubesim_model, "0").toInt()
+            val tubeSimDrive = cache.get(R.string.key_tubesim_drive, 50f) / 100.0
+            val tubeSimMix = cache.get(R.string.key_tubesim_mix, 30f) / 100.0
+
+            cache.select(Constants.PREF_ANALOGX)
+            val analogXEnabled = cache.get(R.string.key_analogx_enable, false)
+            val analogXMode = cache.get(R.string.key_analogx_mode, "0").toInt()
+
+            cache.select(Constants.PREF_DYN_SYSTEM)
+            val dynSysEnabled = cache.get(R.string.key_dynsystem_enable, false)
+            val dynSysStrength = cache.get(R.string.key_dynsystem_strength, 50f) / 100.0
+            val dynSysXLow = cache.get(R.string.key_dynsystem_x_low, 100f).toDouble()
+            val dynSysXHigh = cache.get(R.string.key_dynsystem_x_high, 5600f).toDouble()
+            val dynSysYLow = cache.get(R.string.key_dynsystem_y_low, 40f).toDouble()
+            val dynSysYHigh = cache.get(R.string.key_dynsystem_y_high, 80f).toDouble()
+            val dynSysSideLow = cache.get(R.string.key_dynsystem_side_low, 50f) / 100.0
+            val dynSysSideHigh = cache.get(R.string.key_dynsystem_side_high, 50f) / 100.0
+
             cache.select(Constants.PREF_AGC)
             val agcEnabled = cache.get(R.string.key_agc_enable, false)
             val agcTarget = cache.get(R.string.key_agc_target, 30f).toDouble()
@@ -566,6 +600,36 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                             diffSurroundEnabled, sampleRate.toDouble(),
                             diffSurroundDelay, diffSurroundReverse,
                             diffSurroundMix, diffSurroundLp
+                        )
+                    }
+                    Constants.PREF_VIPERBASS -> {
+                        setViperBass(
+                            viperBassEnabled, sampleRate.toDouble(),
+                            viperBassMode, viperBassFreq, viperBassGain,
+                            viperBassAntiPop, false
+                        )
+                    }
+                    Constants.PREF_BASSMONO -> {
+                        setViperBass(
+                            bassMonoEnabled, sampleRate.toDouble(),
+                            bassMonoMode, bassMonoFreq, bassMonoGain,
+                            bassMonoAntiPop, true
+                        )
+                    }
+                    Constants.PREF_TUBESIM -> {
+                        setTubeSimulator(
+                            tubeSimEnabled, sampleRate.toDouble(),
+                            tubeSimModel, tubeSimDrive, tubeSimMix
+                        )
+                    }
+                    Constants.PREF_ANALOGX -> {
+                        setAnalogX(analogXEnabled, sampleRate.toDouble(), analogXMode)
+                    }
+                    Constants.PREF_DYN_SYSTEM -> {
+                        setDynamicSystem(
+                            dynSysEnabled, sampleRate.toDouble(),
+                            dynSysStrength, dynSysXLow, dynSysXHigh,
+                            dynSysYLow, dynSysYHigh, dynSysSideLow, dynSysSideHigh
                         )
                     }
                     Constants.PREF_AGC -> {
@@ -1151,6 +1215,47 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         reverse: Boolean,
         wetDryMix: Double,
         lpCutoffHz: Double
+    ): Boolean = false
+
+    // ViPER bass enhancement; mono = BassMono variant. mode 0..2,
+    // freqHz 15..150, gain 0.5..10 linear.
+    open fun setViperBass(
+        enable: Boolean,
+        sampleRate: Double,
+        mode: Int,
+        freqHz: Double,
+        gain: Double,
+        antiPop: Boolean,
+        mono: Boolean
+    ): Boolean = false
+
+    // Quadric tube simulator: model 0..2, drive/mix 0..1.
+    open fun setTubeSimulator(
+        enable: Boolean,
+        sampleRate: Double,
+        model: Int,
+        drive: Double,
+        mix: Double
+    ): Boolean = false
+
+    // AnalogX coloration: mode 0..2.
+    open fun setAnalogX(
+        enable: Boolean,
+        sampleRate: Double,
+        mode: Int
+    ): Boolean = false
+
+    // Dynamic System: sub-band bass impact.
+    open fun setDynamicSystem(
+        enable: Boolean,
+        sampleRate: Double,
+        strength: Double,
+        xLowHz: Double,
+        xHighHz: Double,
+        yLowHz: Double,
+        yHighHz: Double,
+        sideGainLow: Double,
+        sideGainHigh: Double
     ): Boolean = false
 
     // AGC: slow envelope follower driving an even slower gain glide.

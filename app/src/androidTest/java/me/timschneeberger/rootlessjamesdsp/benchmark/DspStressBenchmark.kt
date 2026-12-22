@@ -316,6 +316,24 @@ class DspStressBenchmark {
             JamesDspWrapper.setDiffSurround(self, true, FS.toDouble(),
                 20.0, true, 1.0, 20000.0)
         }
+        results["24d_viper_bass"] = timeStage("24d_viper_bass_max") { self ->
+            JamesDspWrapper.setViperBass(self, true, FS.toDouble(),
+                2, 150.0, 10.0, true, false)
+        }
+        results["24e_bass_mono"] = timeStage("24e_bass_mono_max") { self ->
+            JamesDspWrapper.setViperBass(self, true, FS.toDouble(),
+                2, 150.0, 10.0, true, true)
+        }
+        results["24f_tubesim"] = timeStage("24f_tube_simulator_max") { self ->
+            JamesDspWrapper.setTubeSimulator(self, true, FS.toDouble(), 0, 1.0, 1.0)
+        }
+        results["24g_analogx"] = timeStage("24g_analogx_max") { self ->
+            JamesDspWrapper.setAnalogX(self, true, FS.toDouble(), 2)
+        }
+        results["24h_dynsystem"] = timeStage("24h_dynamic_system_max") { self ->
+            JamesDspWrapper.setDynamicSystem(self, true, FS.toDouble(),
+                1.0, 2400.0, 12000.0, 200.0, 300.0, 1.0, 1.0)
+        }
 
         // --- Liveprog sweep: one slot in the engine, so measure candidates
         // separately; these are the heaviest scripts shipped in assets.
@@ -365,6 +383,12 @@ class DspStressBenchmark {
                 JamesDspWrapper.setPsychoacousticBass(self, true, FS.toDouble(), 150.0, 1.0, 5, 1.0) &&
                 JamesDspWrapper.setStereoImager(self, true, FS.toDouble(), 2.0, 0.0, 2.0, 80.0, 8000.0) &&
                 JamesDspWrapper.setDiffSurround(self, true, FS.toDouble(), 20.0, true, 1.0, 20000.0) &&
+                JamesDspWrapper.setViperBass(self, true, FS.toDouble(), 2, 150.0, 10.0, true, false) &&
+                JamesDspWrapper.setViperBass(self, true, FS.toDouble(), 2, 150.0, 10.0, true, true) &&
+                JamesDspWrapper.setDynamicSystem(self, true, FS.toDouble(),
+                    1.0, 2400.0, 12000.0, 200.0, 300.0, 1.0, 1.0) &&
+                JamesDspWrapper.setTubeSimulator(self, true, FS.toDouble(), 0, 1.0, 1.0) &&
+                JamesDspWrapper.setAnalogX(self, true, FS.toDouble(), 2) &&
                 JamesDspWrapper.setViperAgc(self, true, FS.toDouble(), 60.0, 12.0) &&
                 JamesDspWrapper.setCure(self, true, FS.toDouble(), 2) &&
                 JamesDspWrapper.setTape(self, true, FS.toDouble(), 4.0, 3.0, 80.0, 30.0, 6.0, 100.0) &&

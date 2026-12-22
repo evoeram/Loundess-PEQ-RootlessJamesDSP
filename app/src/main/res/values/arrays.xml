@@ -239,6 +239,39 @@
         <item>5</item>
     </string-array>
 
+    <string-array name="viper_bass_modes" translatable="false">
+        <item>@string/viper_bass_mode_natural</item>
+        <item>@string/viper_bass_mode_pure</item>
+        <item>@string/viper_bass_mode_sub</item>
+    </string-array>
+    <string-array name="viper_bass_modes_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string-array name="tubesim_models" translatable="false">
+        <item>12AX7</item>
+        <item>12AU7</item>
+        <item>6N1P</item>
+    </string-array>
+    <string-array name="tubesim_models_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string-array name="analogx_modes" translatable="false">
+        <item>@string/analogx_mode_mild</item>
+        <item>@string/analogx_mode_medium</item>
+        <item>@string/analogx_mode_strong</item>
+    </string-array>
+    <string-array name="analogx_modes_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
     <string-array name="voice_isolation_models">
         <item>@string/voice_isolation_model_gtcrn</item>
         <item>@string/voice_isolation_model_deepfilternet3</item>

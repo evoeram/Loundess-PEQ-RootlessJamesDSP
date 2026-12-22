@@ -678,6 +678,79 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
         } ?: false
     }
 
+    override fun setViperBass(
+        enable: Boolean,
+        sampleRate: Double,
+        mode: Int,
+        freqHz: Double,
+        gain: Double,
+        antiPop: Boolean,
+        mono: Boolean
+    ): Boolean {
+        if (enable && sampleRate <= 0.0) {
+            Timber.w("setViperBass: skipping, sample rate not yet known ($sampleRate)")
+            return false
+        }
+        if (handle == 0L) return false
+        return withNativeHandle {
+            JamesDspWrapper.setViperBass(
+                it, enable, sampleRate, mode, freqHz, gain, antiPop, mono
+            )
+        } ?: false
+    }
+
+    override fun setTubeSimulator(
+        enable: Boolean,
+        sampleRate: Double,
+        model: Int,
+        drive: Double,
+        mix: Double
+    ): Boolean {
+        if (enable && sampleRate <= 0.0) {
+            Timber.w("setTubeSimulator: skipping, sample rate not yet known ($sampleRate)")
+            return false
+        }
+        if (handle == 0L) return false
+        return withNativeHandle {
+            JamesDspWrapper.setTubeSimulator(it, enable, sampleRate, model, drive, mix)
+        } ?: false
+    }
+
+    override fun setAnalogX(
+        enable: Boolean,
+        sampleRate: Double,
+        mode: Int
+    ): Boolean {
+        if (handle == 0L) return false
+        return withNativeHandle {
+            JamesDspWrapper.setAnalogX(it, enable, sampleRate, mode)
+        } ?: false
+    }
+
+    override fun setDynamicSystem(
+        enable: Boolean,
+        sampleRate: Double,
+        strength: Double,
+        xLowHz: Double,
+        xHighHz: Double,
+        yLowHz: Double,
+        yHighHz: Double,
+        sideGainLow: Double,
+        sideGainHigh: Double
+    ): Boolean {
+        if (enable && sampleRate <= 0.0) {
+            Timber.w("setDynamicSystem: skipping, sample rate not yet known ($sampleRate)")
+            return false
+        }
+        if (handle == 0L) return false
+        return withNativeHandle {
+            JamesDspWrapper.setDynamicSystem(
+                it, enable, sampleRate, strength, xLowHz, xHighHz,
+                yLowHz, yHighHz, sideGainLow, sideGainHigh
+            )
+        } ?: false
+    }
+
     override fun setViperAgc(
         enable: Boolean,
         sampleRate: Double,

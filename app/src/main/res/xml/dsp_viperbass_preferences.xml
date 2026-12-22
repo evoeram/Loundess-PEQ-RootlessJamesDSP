@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
+        android:disableDependentsState="false"
+        android:key="@string/key_viper_bass_enable"
+        android:title="@string/viper_bass_enable"
+        android:summary="@string/viper_bass_summary"
+        android:icon="@drawable/ic_baseline_waveform_24dp"
+        app:iconSpaceReserved="false">
+        <ListPreference
+            android:key="@string/key_viper_bass_mode"
+            android:title="@string/viper_bass_mode"
+            android:defaultValue="0"
+            android:entries="@array/viper_bass_modes"
+            android:entryValues="@array/viper_bass_modes_values"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_viper_bass_freq"
+            android:title="@string/viper_bass_freq"
+            android:defaultValue="60"
+            app:minValue="15"
+            app:maxValue="150"
+            app:seekBarIncrement="1"
+            app:unit=" Hz"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_viper_bass_gain"
+            android:title="@string/viper_bass_gain"
+            android:defaultValue="50"
+            app:minValue="50"
+            app:maxValue="1000"
+            app:seekBarIncrement="5"
+            app:unit="%"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+        <SwitchPreferenceCompat
+            android:key="@string/key_viper_bass_antipop"
+            android:title="@string/viper_bass_antipop"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false"/>
+    </me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup>
+
+</PreferenceScreen>

@@ -376,6 +376,37 @@
     <string name="diffsurround_reverse_summary">Flips the polarity of the injected surround signal</string>
     <string name="diffsurround_mix">Wet/dry mix</string>
     <string name="diffsurround_lp">Low-pass cutoff (0 = off)</string>
+    <string name="viper_bass_mode_natural">Natural bass</string>
+    <string name="viper_bass_mode_pure">Pure Bass+</string>
+    <string name="viper_bass_mode_sub">Subwoofer</string>
+    <string name="analogx_mode_mild">Mild</string>
+    <string name="analogx_mode_medium">Medium</string>
+    <string name="analogx_mode_strong">Strong</string>
+    <string name="viper_bass_enable">ViPER bass</string>
+    <string name="viper_bass_summary">Bass enhancement with three characters: natural, harmonic-dense or resonant subwoofer</string>
+    <string name="viper_bass_mode">Mode</string>
+    <string name="viper_bass_freq">Frequency</string>
+    <string name="viper_bass_gain">Gain</string>
+    <string name="viper_bass_antipop">Fade-in (anti-pop)</string>
+    <string name="bass_mono_enable">Bass mono</string>
+    <string name="bass_mono_summary">Same bass enhancement with the bass band summed to mono, preventing sub-bass cancellation in poorly mixed tracks</string>
+    <string name="tubesim_enable">Tube simulator</string>
+    <string name="tubesim_summary">Quadric tube model: solves the nonlinear plate response per sample for natural asymmetric saturation</string>
+    <string name="tubesim_model">Tube model</string>
+    <string name="tubesim_drive">Drive</string>
+    <string name="tubesim_mix">Wet/dry mix</string>
+    <string name="analogx_enable">AnalogX</string>
+    <string name="analogx_summary">Gentle analog coloration: soft treble rolloff, subtle saturation and midrange warmth</string>
+    <string name="analogx_mode">Mode</string>
+    <string name="dynsystem_enable">Dynamic system</string>
+    <string name="dynsystem_summary">Adds punch and physical bass impact by dynamically enhancing specific sub-bands</string>
+    <string name="dynsystem_strength">Dynamic bass strength</string>
+    <string name="dynsystem_x_low">X low frequency</string>
+    <string name="dynsystem_x_high">X high frequency</string>
+    <string name="dynsystem_y_low">Y low frequency</string>
+    <string name="dynsystem_y_high">Y high frequency</string>
+    <string name="dynsystem_side_low">Side gain low</string>
+    <string name="dynsystem_side_high">Side gain high</string>
 
     <string name="agc_enable">AGC (auto gain)</string>
     <string name="agc_summary">Slow automatic gain control: rides the program level towards a target with very gentle movement, suitable for quiet sources</string>

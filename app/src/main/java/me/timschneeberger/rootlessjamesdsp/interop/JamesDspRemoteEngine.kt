@@ -665,6 +665,73 @@ class JamesDspRemoteEngine(
         return configResult && enableResult
     }
 
+    override fun setViperBass(
+        enable: Boolean,
+        sampleRate: Double,
+        mode: Int,
+        freqHz: Double,
+        gain: Double,
+        antiPop: Boolean,
+        mono: Boolean
+    ): Boolean {
+        // 4 floats: mode, freqHz, gain, antiPop
+        val data = floatArrayOf(
+            mode.toFloat(), freqHz.toFloat(),
+            gain.toFloat(), (if (antiPop) 1f else 0f)
+        )
+        val configResult = effect.setParameterFloatArray(if (mono) 1320 else 1319, data) == AudioEffect.SUCCESS
+        val enableResult = effect.setParameter(if (mono) 1234 else 1233, enable.toShort()) == AudioEffect.SUCCESS
+        return configResult && enableResult
+    }
+
+    override fun setTubeSimulator(
+        enable: Boolean,
+        sampleRate: Double,
+        model: Int,
+        drive: Double,
+        mix: Double
+    ): Boolean {
+        // 4 floats: model, drive, mix, reserved
+        val data = floatArrayOf(model.toFloat(), drive.toFloat(), mix.toFloat(), 0f)
+        val configResult = effect.setParameterFloatArray(1321, data) == AudioEffect.SUCCESS
+        val enableResult = effect.setParameter(1235, enable.toShort()) == AudioEffect.SUCCESS
+        return configResult && enableResult
+    }
+
+    override fun setAnalogX(
+        enable: Boolean,
+        sampleRate: Double,
+        mode: Int
+    ): Boolean {
+        // 4 floats: mode + reserved
+        val data = floatArrayOf(mode.toFloat(), 0f, 0f, 0f)
+        val configResult = effect.setParameterFloatArray(1322, data) == AudioEffect.SUCCESS
+        val enableResult = effect.setParameter(1236, enable.toShort()) == AudioEffect.SUCCESS
+        return configResult && enableResult
+    }
+
+    override fun setDynamicSystem(
+        enable: Boolean,
+        sampleRate: Double,
+        strength: Double,
+        xLowHz: Double,
+        xHighHz: Double,
+        yLowHz: Double,
+        yHighHz: Double,
+        sideGainLow: Double,
+        sideGainHigh: Double
+    ): Boolean {
+        // 7 floats: strength, xLow, xHigh, yLow, yHigh, sideLow, sideHigh
+        val data = floatArrayOf(
+            strength.toFloat(), xLowHz.toFloat(), xHighHz.toFloat(),
+            yLowHz.toFloat(), yHighHz.toFloat(), sideGainLow.toFloat(),
+            sideGainHigh.toFloat()
+        )
+        val configResult = effect.setParameterFloatArray(1323, data) == AudioEffect.SUCCESS
+        val enableResult = effect.setParameter(1237, enable.toShort()) == AudioEffect.SUCCESS
+        return configResult && enableResult
+    }
+
     override fun setViperAgc(
         enable: Boolean,
         sampleRate: Double,

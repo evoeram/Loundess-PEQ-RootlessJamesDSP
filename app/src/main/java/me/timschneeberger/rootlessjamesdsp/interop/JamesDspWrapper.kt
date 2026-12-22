@@ -205,6 +205,51 @@ object JamesDspWrapper {
         lpCutoffHz: Double
     ): Boolean
 
+    // ViPER bass enhancement (mono = BassMono variant: bass band summed to mono).
+    // mode: 0 natural, 1 pure bass+, 2 subwoofer; freqHz 15..150; gain 0.5..10.
+    external fun setViperBass(
+        self: JamesDspHandle,
+        enable: Boolean,
+        sampleRate: Double,
+        mode: Int,
+        freqHz: Double,
+        gain: Double,
+        antiPop: Boolean,
+        mono: Boolean
+    ): Boolean
+
+    // Quadric tube simulator: model 0 12AX7 / 1 12AU7 / 2 6N1P, drive/mix 0..1.
+    external fun setTubeSimulator(
+        self: JamesDspHandle,
+        enable: Boolean,
+        sampleRate: Double,
+        model: Int,
+        drive: Double,
+        mix: Double
+    ): Boolean
+
+    // AnalogX coloration: mode 0 mild / 1 medium / 2 strong.
+    external fun setAnalogX(
+        self: JamesDspHandle,
+        enable: Boolean,
+        sampleRate: Double,
+        mode: Int
+    ): Boolean
+
+    // Dynamic System: sub-band bass impact (x/y ranges, side gains, strength).
+    external fun setDynamicSystem(
+        self: JamesDspHandle,
+        enable: Boolean,
+        sampleRate: Double,
+        strength: Double,
+        xLowHz: Double,
+        xHighHz: Double,
+        yLowHz: Double,
+        yHighHz: Double,
+        sideGainLow: Double,
+        sideGainHigh: Double
+    ): Boolean
+
     // AGC (slow envelope follower driving an even slower gain glide).
     external fun setViperAgc(
         self: JamesDspHandle,
