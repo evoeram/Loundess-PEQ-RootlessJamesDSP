@@ -285,6 +285,8 @@
     <string name="key_limiter_threshold" translatable="false">limiter_threshold</string>
     <string name="key_limiter_release" translatable="false">limiter_release</string>
     <string name="key_output_postgain" translatable="false">output_postgain</string>
+    <string name="key_output_mono" translatable="false">output_mono</string>
+    <string name="key_output_mono_balance" translatable="false">output_mono_balance</string>
 
     <!-- SquigLink -->
     <string name="key_squiglink_instance" translatable="false">squiglink_instance</string>

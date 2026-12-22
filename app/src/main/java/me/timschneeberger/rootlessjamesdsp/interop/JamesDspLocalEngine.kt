@@ -257,6 +257,10 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
         return limiterSet && postGainSet
     }
 
+    override fun setMonoDownmix(enable: Boolean, balance: Float): Boolean {
+        return withNativeHandle { JamesDspWrapper.setMonoDownmix(it, enable, balance) } ?: false
+    }
+
     override fun setSmoothVolumeDb(db: Double): Boolean {
         return withNativeHandle { JamesDspWrapper.setSmoothVolumeGain(it, db) } ?: false
     }

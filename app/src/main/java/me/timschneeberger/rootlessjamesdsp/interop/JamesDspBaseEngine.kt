@@ -113,6 +113,8 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             val outputPostGain = cache.get(R.string.key_output_postgain, 0f)
             val limiterThreshold = cache.get(R.string.key_limiter_threshold, -0.1f)
             val limiterRelease = cache.get(R.string.key_limiter_release, 60f)
+            val monoDownmix = cache.get(R.string.key_output_mono, false)
+            val monoBalance = cache.get(R.string.key_output_mono_balance, 0f)
 
             cache.select(Constants.PREF_COMPANDER)
             val compEnabled = cache.get(R.string.key_compander_enable, false)
@@ -336,7 +338,10 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                 Timber.i("Committing new changes in namespace '$it'")
 
                 val result = when (it) {
-                    Constants.PREF_OUTPUT -> setOutputControl(outputControlEnabled, limiterThreshold, limiterRelease, outputPostGain)
+                    Constants.PREF_OUTPUT -> {
+                        setOutputControl(outputControlEnabled, limiterThreshold, limiterRelease, outputPostGain)
+                        setMonoDownmix(monoDownmix, monoBalance)
+                    }
                     Constants.PREF_COMPANDER -> setCompander(compEnabled, compTimeConst, compGranularity, compTfTransforms, compResponse)
                     Constants.PREF_BASS -> setBassBoost(bassEnabled, bassMaxGain)
                     Constants.PREF_EQ -> setMultiEqualizer(eqEnabled, eqFilterType, eqInterpolationMode, eqBands)
@@ -918,6 +923,13 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
 
     // Effect config
     abstract fun setOutputControl(enable: Boolean, threshold: Float, release: Float, postGain: Float): Boolean
+
+    /**
+     * Mono downmix, the last stage of the whole chain (issue #6). Balance is
+     * -100..100 %; a negative value attenuates the right channel before the
+     * sum, so an uneven stereo mix can be evened out in mono.
+     */
+    abstract fun setMonoDownmix(enable: Boolean, balance: Float): Boolean
 
     // Smooth volume (root mode): separate output gain stage that stays active
     // even when the user disables the output control card

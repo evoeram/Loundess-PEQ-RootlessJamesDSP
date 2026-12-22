@@ -51,6 +51,8 @@ object JamesDspWrapper {
     external fun setBinaural(self: JamesDspHandle, enable: Boolean, amount: Float, width: Float, surround: Float, height: Float, room: Float): Boolean
 
     external fun setIemParameter(self: JamesDspHandle, param: Int, v1: Int, v2: Int, v3: Int): Boolean
+
+    external fun setMonoDownmix(self: JamesDspHandle, enable: Boolean, balance: Float): Boolean
     /** The nine pairs of the head set, left ear then right, taps each, already at the engine's rate. */
     external fun setBinauralHrir(self: JamesDspHandle, hrir: FloatArray, speakers: Int, taps: Int, fs: Int, cOff: Int): Boolean
     external fun setVacuumTube(self: JamesDspHandle, enable: Boolean, level: Float): Boolean

@@ -40,6 +40,20 @@ inline JamesDspWrapper* castWrapper(jlong raw){
     if(name == nullptr)      \
         return retval;
 
+/* Mono downmix (issue #6): per-channel gains, then the sum at -6 dB so a
+ * centred signal keeps its level. */
+inline void monoDownmixApply(int enabled, float lGain, float rGain, float* buf, size_t frames)
+{
+    if (!enabled)
+        return;
+    for (size_t f = 0; f < frames; f++)
+    {
+        float m = 0.5f * (lGain * buf[f * 2] + rGain * buf[f * 2 + 1]);
+        buf[f * 2] = m;
+        buf[f * 2 + 1] = m;
+    }
+}
+
 #define DECLARE_WRAPPER(retval) \
      if(self == 0L) \
         return retval; \
@@ -113,6 +127,9 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_alloc(JNIEnv *e
     self->tape = new tape_t();
     tape_init(self->tape);
     self->iemBridge = iem_bridge_create(48000, 8192);
+    self->monoDownmix = 0;
+    self->monoLeftGain = 1.0f;
+    self->monoRightGain = 1.0f;
 
     jclass callbackClass = env->GetObjectClass(callback);
     if (callbackClass == nullptr)
@@ -294,6 +311,20 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setIemParameter
     return iem_bridge_apply(wrapper->iemBridge, param, v1, v2, v3) != 0;
 }
 
+/* Mono downmix (issue #6), the last stage of the whole chain; balance is
+ * -100..100 %, negative attenuates the right channel before the sum. */
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setMonoDownmix(JNIEnv *env, jobject obj, jlong self, jboolean enable, jfloat balance)
+{
+    DECLARE_WRAPPER_B
+    if (balance > 100.0f) balance = 100.0f;
+    if (balance < -100.0f) balance = -100.0f;
+    wrapper->monoLeftGain = balance > 0.0f ? 1.0f - balance / 100.0f : 1.0f;
+    wrapper->monoRightGain = balance < 0.0f ? 1.0f + balance / 100.0f : 1.0f;
+    wrapper->monoDownmix = enable ? 1 : 0;
+    return true;
+}
+
 /* ViPER extras post-chain in the ViPER4Android relative order (FET comp ->
  * Cure -> Field Surround -> Clarity -> AGC), before loudness/LUFS. Each
  * stage bypasses itself when disabled. */
@@ -378,6 +409,8 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt16(JN
                 lufs_normalizer_process_interleaved(wrapper->lufsNormalizer, tmp.data(), frames);
             if (wrapper->iemBridge)
                 iem_bridge_process(wrapper->iemBridge, tmp.data(), frames);
+            monoDownmixApply(wrapper->monoDownmix, wrapper->monoLeftGain, wrapper->monoRightGain,
+                             tmp.data(), frames);
             for (size_t i = 0; i < frames * 2; ++i)
             {
                 float v = tmp[i] * 32768.0f;
@@ -436,6 +469,8 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt16(JN
             lufs_normalizer_process_interleaved(wrapper->lufsNormalizer, tmp.data(), frames);
         if (wrapper->iemBridge)
             iem_bridge_process(wrapper->iemBridge, tmp.data(), frames);
+        monoDownmixApply(wrapper->monoDownmix, wrapper->monoLeftGain, wrapper->monoRightGain,
+                         tmp.data(), frames);
         for (size_t i = 0; i < frames * 2; ++i)
         {
             float v = tmp[i] * 32768.0f;
@@ -594,6 +629,9 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processFloat(JN
         if (wrapper->iemBridge)
             iem_bridge_process(wrapper->iemBridge, input + offset, inputLength / 2);
 
+        monoDownmixApply(wrapper->monoDownmix, wrapper->monoLeftGain, wrapper->monoRightGain,
+                         input + offset, inputLength / 2);
+
         env->ReleaseFloatArrayElements(inputObj, input, 0);
         return;
     }
@@ -652,6 +690,9 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processFloat(JN
     {
         iem_bridge_process(wrapper->iemBridge, output, inputLength / 2);
     }
+
+    monoDownmixApply(wrapper->monoDownmix, wrapper->monoLeftGain, wrapper->monoRightGain,
+                     output, inputLength / 2);
 
     env->ReleaseFloatArrayElements(inputObj, input, JNI_ABORT);
     env->ReleaseFloatArrayElements(outputObj, output, 0);

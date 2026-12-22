@@ -522,6 +522,10 @@
     <string name="output_limiter_threshold">Limiter threshold</string>
     <string name="output_limiter_release">Limiter release</string>
     <string name="output_control_postgain">Post gain</string>
+    <string name="output_mono">Mono downmix</string>
+    <string name="output_mono_summary">Sum the stereo mix to mono at the very end of the chain, after every other effect. Unlike the system-wide mono setting, which folds the signal before this app sees it, this lets you first shape the stereo image and only then collapse it.</string>
+    <string name="output_mono_balance">Channel balance</string>
+    <string name="output_mono_balance_summary">Level of each channel in the mono sum, before it is folded. Use it to tame whichever side carries too much of what you want less of, for example a centred vocal against panned guitars.</string>
 
     <string name="stereowide_enable">Soundstage wideness</string>
     <string name="stereowide_level">Wideness</string>

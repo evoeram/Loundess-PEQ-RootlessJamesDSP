@@ -139,6 +139,13 @@ class JamesDspRemoteEngine(
         ) == AudioEffect.SUCCESS
     }
 
+    override fun setMonoDownmix(enable: Boolean, balance: Float): Boolean {
+        return effect.setParameterFloatArray(
+            1312,
+            floatArrayOf(if (enable) 1f else 0f, balance)
+        ) == AudioEffect.SUCCESS
+    }
+
     override fun setSmoothVolumeDb(db: Double): Boolean {
         return effect.setParameterFloatArray(
             1501,
