@@ -18,7 +18,8 @@ import kotlin.math.abs
  */
 internal class GtcrnProcessor(model: ByteArray) : EnhancerBackend {
     private val environment = OrtEnvironment.getEnvironment()
-    private val session: OrtSession
+    private val sharedSession = OnnxSessionPool.acquire(environment, model)
+    private val session: OrtSession get() = sharedSession.session
     private val stft = StftProcessor(FFT_SIZE, HOP_SIZE, WindowType.SqrtHann)
 
     private val mixBuffer = directFloatBuffer(SPECTRUM_SIZE)
@@ -42,13 +43,6 @@ internal class GtcrnProcessor(model: ByteArray) : EnhancerBackend {
     override val hopSize: Int = HOP_SIZE
 
     init {
-        val options = OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads(1)
-            setInterOpNumThreads(1)
-            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-        }
-        session = options.use { environment.createSession(model, it) }
-
         mixTensor = OnnxTensor.createTensor(environment, mixBuffer, MIX_SHAPE)
         convolutionTensor = OnnxTensor.createTensor(environment, convolutionCache, CONVOLUTION_SHAPE)
         attentionTensor = OnnxTensor.createTensor(environment, attentionCache, ATTENTION_SHAPE)
@@ -104,7 +98,7 @@ internal class GtcrnProcessor(model: ByteArray) : EnhancerBackend {
         convolutionTensor.close()
         attentionTensor.close()
         recurrentTensor.close()
-        session.close()
+        sharedSession.close()
     }
 
     private fun trackInferenceTime(startedAtNanos: Long) {

@@ -33,9 +33,12 @@ import kotlin.math.sqrt
  */
 internal class DeepFilterNet3Processor(models: List<ByteArray>) : EnhancerBackend {
     private val environment = OrtEnvironment.getEnvironment()
-    private val encoder = newSession(models[ENCODER])
-    private val erbDecoder = newSession(models[ERB_DECODER])
-    private val dfDecoder = newSession(models[DF_DECODER])
+    private val encoderShared = OnnxSessionPool.acquire(environment, models[ENCODER])
+    private val encoder: OrtSession get() = encoderShared.session
+    private val erbDecoderShared = OnnxSessionPool.acquire(environment, models[ERB_DECODER])
+    private val erbDecoder: OrtSession get() = erbDecoderShared.session
+    private val dfDecoderShared = OnnxSessionPool.acquire(environment, models[DF_DECODER])
+    private val dfDecoder: OrtSession get() = dfDecoderShared.session
 
     private val stft = StftProcessor(FFT_SIZE, HOP_SIZE, WindowType.Vorbis)
     private val bins = stft.binCount
@@ -203,9 +206,9 @@ internal class DeepFilterNet3Processor(models: List<ByteArray>) : EnhancerBacken
 
     override fun close() {
         allInputs.forEach(Input::close)
-        encoder.close()
-        erbDecoder.close()
-        dfDecoder.close()
+        encoderShared.close()
+        erbDecoderShared.close()
+        dfDecoderShared.close()
     }
 
     /** ERB band energies and the unit-normalised low bins of the hop that was just analysed. */
@@ -382,15 +385,6 @@ internal class DeepFilterNet3Processor(models: List<ByteArray>) : EnhancerBacken
 
     private fun initUnitNorm(): FloatArray =
         FloatArray(DF_BINS) { UNIT_NORM_MIN + it * (UNIT_NORM_MAX - UNIT_NORM_MIN) / (DF_BINS - 1) }
-
-    private fun newSession(model: ByteArray): OrtSession {
-        val options = OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads(1)
-            setInterOpNumThreads(1)
-            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-        }
-        return options.use { environment.createSession(model, it) }
-    }
 
     /**
      * A graph input that outlives every run. The tensor wraps the buffer, so refilling the buffer is

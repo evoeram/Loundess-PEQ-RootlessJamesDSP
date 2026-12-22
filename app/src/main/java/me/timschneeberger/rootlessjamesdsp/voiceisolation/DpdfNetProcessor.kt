@@ -21,7 +21,8 @@ import java.nio.FloatBuffer
  */
 internal class DpdfNetProcessor(model: ByteArray) : EnhancerBackend {
     private val environment = OrtEnvironment.getEnvironment()
-    private val session: OrtSession
+    private val sharedSession = OnnxSessionPool.acquire(environment, model, intraOpThreads = 2)
+    private val session: OrtSession get() = sharedSession.session
     private val metadata: Map<String, String>
 
     private val stft: StftProcessor
@@ -45,12 +46,6 @@ internal class DpdfNetProcessor(model: ByteArray) : EnhancerBackend {
     override val hopSize: Int
 
     init {
-        val options = OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads(2)
-            setInterOpNumThreads(1)
-            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-        }
-        session = options.use { environment.createSession(model, it) }
         metadata = session.metadata.customMetadata
 
         require(metadata["model_type"] == "dpdfnet") {
@@ -147,7 +142,7 @@ internal class DpdfNetProcessor(model: ByteArray) : EnhancerBackend {
     override fun close() {
         specTensor.close()
         stateTensor.close()
-        session.close()
+        sharedSession.close()
     }
 
     private fun loadInitialState() {
