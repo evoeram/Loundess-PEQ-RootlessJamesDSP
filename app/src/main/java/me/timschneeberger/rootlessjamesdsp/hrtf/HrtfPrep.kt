@@ -12,6 +12,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tanh
 
 /**
  * Turns what the reader took out of a .sofa file into what the engine plays.
@@ -28,12 +29,21 @@ import kotlin.math.sqrt
  *     above 16 kHz and limited to +10 / -20 dB, and it is made minimum phase
  *     with the real cepstrum (Oppenheim and Schafer, "Discrete-Time Signal
  *     Processing", homomorphic processing), so it adds no delay of note.
- *  2. Lining up: the earliest onset of the eighteen responses (first sample
+ *  3. Phase coherent high frequency extension: above 14 kHz a measured
+ *     response is mostly the noise floor and the Notch dips of the
+ *     measurement, so it is replaced there with a pure delay at the
+ *     response's own onset, level held at the 10 to 13 kHz average, over a
+ *     tanh crossfade (the method of REXA-Player,
+ *     https://github.com/RestleSSOtaKU/REXA-Player). Each response anchors
+ *     and delays itself, so the interaural level and time differences stay;
+ *     the highs stop hissing and the set stops sounding dull where the
+ *     measurement gave up. Skipped at rates with no room above the crossfade.
+ *  4. Lining up: the earliest onset of the eighteen responses (first sample
  *     within 20 dB of its own peak) is moved to sample 8. Every one moves by
  *     the same amount, so the time differences between ears are kept.
- *  3. Cut to 256 taps at 48 kHz (5.3 ms; the same time at other rates), the
+ *  5. Cut to 256 taps at 48 kHz (5.3 ms; the same time at other rates), the
  *     last 32 faded out.
- *  4. One gain for all nine pairs, so pink noise in the centre comes out of
+ *  6. One gain for all nine pairs, so pink noise in the centre comes out of
  *     each ear as loud as it went in: switching on does not change loudness.
  */
 object HrtfPrep {
@@ -46,6 +56,10 @@ object HrtfPrep {
     private const val FLAT_ABOVE_HZ = 16000.0
     private const val REF_LO_HZ = 200.0
     private const val REF_HI_HZ = 8000.0
+    private const val HF_XOVER_HZ = 14000.0
+    private const val HF_WIDTH_HZ = 1500.0
+    private const val HF_ANCHOR_LO_HZ = 10000.0
+    private const val HF_ANCHOR_HI_HZ = 13000.0
     /** The engine refuses values this big; a set this hot after levelling is broken. */
     private const val MAX_VALUE = 50f
 
@@ -67,6 +81,8 @@ object HrtfPrep {
             val eq = diffuseFieldFilter(raw.diffuse, raw.fs.toDouble())
             responses = Array(n) { convolve(responses[it], eq, raw.taps + eq.size / 2) }
         }
+
+        hfExtension(responses, raw.fs.toDouble())
 
         // Line up on the earliest onset.
         val onsets = responses.map { onset(it) }
@@ -115,6 +131,64 @@ object HrtfPrep {
         val thr = 0.1 * peak
         for (i in x.indices) if (abs(x[i]) >= thr) return i
         return x.size
+    }
+
+    /**
+     * Phase coherent high frequency extension, in place. Above 14 kHz the
+     * spectrum of each response melts into that of a pure delay at the
+     * response's own onset, held at the response's own 10 to 13 kHz average,
+     * over a tanh crossfade one and a half kHz wide; below it nothing moves.
+     * A silent anchor (a set lowpassed by its measurement) leaves the response
+     * alone rather than silence its highs.
+     */
+    fun hfExtension(responses: Array<DoubleArray>, fs: Double) {
+        if (fs / 2 <= HF_XOVER_HZ + HF_WIDTH_HZ) return
+        val taps = responses[0].size
+        var nfft = 1
+        while (nfft < 4 * taps) nfft = nfft shl 1
+        val k = nfft / 2 + 1
+        val re = DoubleArray(nfft)
+        val im = DoubleArray(nfft)
+        val nyqBin = nfft / 2
+        for (r in responses) {
+            java.util.Arrays.fill(re, 0.0)
+            java.util.Arrays.fill(im, 0.0)
+            for (i in r.indices) re[i] = r[i]
+            Fft.forward(re, im)
+            var anchor = 0.0
+            var cnt = 0
+            for (j in 0 until k) {
+                val f = j * fs / nfft
+                if (f in HF_ANCHOR_LO_HZ..HF_ANCHOR_HI_HZ) {
+                    anchor += sqrt(re[j] * re[j] + im[j] * im[j])
+                    cnt++
+                }
+            }
+            if (cnt == 0) continue
+            anchor /= cnt
+            if (anchor <= 1e-12) continue
+            val delay = onset(r).toDouble()
+            for (j in 0 until k) {
+                val f = j * fs / nfft
+                val mask = 0.5 * (1.0 + tanh((f - HF_XOVER_HZ) / HF_WIDTH_HZ))
+                if (mask <= 1e-4) continue
+                val w = 2.0 * PI * f / fs
+                val er = anchor * cos(w * delay)
+                val ei = -anchor * sin(w * delay)
+                val lf = 1.0 - mask
+                val br = re[j] * lf + er * mask
+                var bi = im[j] * lf + ei * mask
+                if (j == nyqBin) bi = 0.0
+                re[j] = br
+                im[j] = bi
+                if (j in 1 until nyqBin) {
+                    re[nfft - j] = br
+                    im[nfft - j] = -bi
+                }
+            }
+            Fft.inverse(re, im)
+            for (i in r.indices) r[i] = re[i]
+        }
     }
 
     /** The correction in dB at bins 0 .. K - 1 of the diffuse average. */

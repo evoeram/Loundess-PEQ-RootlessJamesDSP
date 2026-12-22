@@ -184,6 +184,103 @@ class HrtfPrepTest {
         assertEquals(60 - 46 + HrtfPrep.LEAD, set.cOff)
     }
 
+    /** An impulse at [delay] with loud measurement noise riding the highs after it. */
+    private fun noisyHfImpulse(fs: Double, taps: Int, delay: Int, seed: Long): DoubleArray {
+        val rnd = java.util.Random(seed)
+        val y = DoubleArray(taps)
+        var sign = 1.0
+        for (i in delay until taps) {
+            sign = -sign
+            y[i] = sign * (0.4 + 0.6 * rnd.nextDouble()) * exp(-(i - delay) / 20.0)
+        }
+        y[delay] += 1.0
+        return y
+    }
+
+    /** Peak to valley of the magnitude in dB across [fromHz] .. [toHz]. */
+    private fun bandRippleDb(h: DoubleArray, fromHz: Double, toHz: Double, fs: Double): Double {
+        var maxDb = -300.0
+        var minDb = 300.0
+        val points = 24
+        for (p in 0 until points) {
+            val f = fromHz + (toHz - fromHz) * p / (points - 1.0)
+            var re = 0.0
+            var im = 0.0
+            for (i in h.indices) {
+                val a = -2 * PI * f * i / fs
+                re += h[i] * cos(a)
+                im += h[i] * sin(a)
+            }
+            val db = 10 * log10(re * re + im * im + 1e-30)
+            if (db > maxDb) maxDb = db
+            if (db < minDb) minDb = db
+        }
+        return maxDb - minDb
+    }
+
+    @Test
+    fun `a clean delayed impulse is its own extension and passes unchanged`() {
+        val taps = 512
+        val r = DoubleArray(taps)
+        r[16] = 1.0
+        val responses = Array(n) { r.copyOf() }
+        HrtfPrep.hfExtension(responses, 48000.0)
+        for (i in 0 until taps) assertEquals(r[i], responses[0][i], 1e-9)
+    }
+
+    @Test
+    fun `a rate with no room above the crossfade is left alone`() {
+        val taps = 512
+        val r = noisyHfImpulse(24000.0, taps, 8, 9)
+        val responses = Array(n) { if (it == 3) r.copyOf() else DoubleArray(taps) }
+        HrtfPrep.hfExtension(responses, 24000.0)
+        assertTrue(responses[3].contentEquals(r))
+    }
+
+    @Test
+    fun `the highs past the crossfade follow the anchor instead of the noise`() {
+        val taps = 512
+        val h = FloatArray(n * taps)
+        for (s in 0 until BinauralSpeakers.COUNT)
+            for (e in 0 until 2) {
+                val r = noisyHfImpulse(48000.0, taps, 16, 100L + s * 2 + e)
+                for (t in 0 until taps) h[(s * 2 + e) * taps + t] = r[t].toFloat()
+            }
+        val rawIr = noisyHfImpulse(48000.0, taps, 16, 100L)
+        val set = HrtfPrep.prepare(raw(48000f, taps, h), evenOut = false)
+        assertTrue(
+            "the measurement noise should show (${bandRippleDb(rawIr, 18000.0, 22500.0, 48000.0)} dB)",
+            bandRippleDb(rawIr, 18000.0, 22500.0, 48000.0) > 5.0)
+        val prep = set.response(0, 0).map { it.toDouble() }.toDoubleArray()
+        assertTrue(
+            "extended, the highs should sit on the anchor (${bandRippleDb(prep, 18000.0, 22500.0, 48000.0)} dB)",
+            bandRippleDb(prep, 18000.0, 22500.0, 48000.0) < 3.0)
+        // Below the crossfade nothing moves, up to the levelling gain and the
+        // lining up shift, which two untouched bands cancel out.
+        val lfPrep = magDb(set.hrir, 0, set.taps, 3000.0, 48000.0) - magDb(set.hrir, 0, set.taps, 8000.0, 48000.0)
+        val rawFloat = rawIr.map { it.toFloat() }.toFloatArray()
+        val lfRaw = magDb(rawFloat, 0, taps, 3000.0, 48000.0) - magDb(rawFloat, 0, taps, 8000.0, 48000.0)
+        assertEquals(lfRaw, lfPrep, 0.5)
+    }
+
+    @Test
+    fun `the high frequency extension keeps the time differences between the ears`() {
+        val taps = 512
+        val h = FloatArray(n * taps)
+        for (s in 0 until BinauralSpeakers.COUNT) {
+            val l = noisyHfImpulse(48000.0, taps, 8, 300L + s)
+            val r = noisyHfImpulse(48000.0, taps, 28, 400L + s)
+            for (t in 0 until taps) {
+                h[(s * 2) * taps + t] = l[t].toFloat()
+                h[(s * 2 + 1) * taps + t] = r[t].toFloat()
+            }
+        }
+        val set = HrtfPrep.prepare(raw(48000f, taps, h), evenOut = false)
+        fun onset(s: Int, e: Int) = HrtfPrep.onset(set.response(s, e).map { it.toDouble() }.toDoubleArray())
+        assertEquals(20, onset(0, 1) - onset(0, 0))
+        assertEquals(20, onset(4, 1) - onset(4, 0))
+    }
+
     @Test
     fun `cut to the same time at every rate`() {
         for ((fs, want) in listOf(44100f to 235, 48000f to 256, 96000f to 512)) {

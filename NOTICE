@@ -218,6 +218,11 @@ measurements of a KEMAR", J. Acoust. Soc. Am. 97(6), 3907-3908 is cited.
 Source: https://www.sofacoustics.org/ (also
 https://sound.media.mit.edu/resources/KEMAR.html for the original measurements).
 
+The phase coherent high frequency extension in HrtfPrep (measured responses
+carried above 14 kHz by a pure delay at their own onset, level held at the
+10 to 13 kHz average, over a tanh crossfade) follows the method of
+REXA-Player, https://github.com/RestleSSOtaKU/REXA-Player (android_core/src/hrir.rs).
+
 The engine port and this port remain under the GNU General Public License
 v3.0, like the rest of this repository.
 
