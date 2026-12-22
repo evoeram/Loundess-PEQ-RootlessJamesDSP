@@ -16,6 +16,7 @@
 #include <Effects/tube_simulator.h>
 #include <Effects/analogx.h>
 #include <Effects/dynamic_system.h>
+#include <Effects/mbc.h>
 #include <Effects/viper_agc.h>
 #include <Effects/cure.h>
 #include <Effects/tape.h>
@@ -48,6 +49,7 @@ typedef struct
     tube_simulator_t* tubeSim;
     analogx_t* analogX;
     dynamic_system_t* dynSystem;
+    mbc_t* mbc;
     viper_agc_t* viperAgc;
     cure_t* cure;
     tape_t* tape;

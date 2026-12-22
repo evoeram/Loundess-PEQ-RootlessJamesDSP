@@ -71,6 +71,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         Triple(R.id.card_dynsystem, Constants.PREF_DYN_SYSTEM, R.string.key_dynsystem_enable),
         Triple(R.id.card_tubesim, Constants.PREF_TUBESIM, R.string.key_tubesim_enable),
         Triple(R.id.card_analogx, Constants.PREF_ANALOGX, R.string.key_analogx_enable),
+        Triple(R.id.card_mbc, Constants.PREF_MBC, R.string.key_mbc_enable),
         Triple(R.id.card_agc, Constants.PREF_AGC, R.string.key_agc_enable),
         Triple(R.id.card_cure, Constants.PREF_CURE, R.string.key_cure_enable),
         Triple(R.id.card_tape, Constants.PREF_TAPE, R.string.key_tape_enable),
@@ -260,6 +261,10 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             .replace(
                 R.id.card_analogx, PreferenceGroupFragment.newInstance(Constants.PREF_ANALOGX,
                     R.xml.dsp_analogx_preferences
+                ))
+            .replace(
+                R.id.card_mbc, PreferenceGroupFragment.newInstance(Constants.PREF_MBC,
+                    R.xml.dsp_mbc_preferences
                 ))
             .replace(
                 R.id.card_agc, PreferenceGroupFragment.newInstance(Constants.PREF_AGC,

@@ -137,6 +137,8 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_alloc(JNIEnv *e
     analogx_init(self->analogX);
     self->dynSystem = new dynamic_system_t();
     dynamic_system_init(self->dynSystem);
+    self->mbc = new mbc_t();
+    mbc_init(self->mbc);
     self->viperAgc = new viper_agc_t();
     viper_agc_init(self->viperAgc);
     self->cure = new cure_t();
@@ -264,6 +266,9 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_free(JNIEnv *en
     delete wrapper->dynSystem;
     wrapper->dynSystem = nullptr;
 
+    delete wrapper->mbc;
+    wrapper->mbc = nullptr;
+
     delete wrapper->viperAgc;
     wrapper->viperAgc = nullptr;
 
@@ -385,7 +390,8 @@ static bool extrasActive(const JamesDspWrapper* wrapper)
            (wrapper->viperClarity && wrapper->viperClarity->enabled) ||
            (wrapper->viperAgc && wrapper->viperAgc->enabled) ||
            (wrapper->tubeSim && wrapper->tubeSim->enabled) ||
-           (wrapper->analogX && wrapper->analogX->enabled);
+           (wrapper->analogX && wrapper->analogX->enabled) ||
+           (wrapper->mbc && wrapper->mbc->enabled);
 }
 
 static void extrasProcess(const JamesDspWrapper* wrapper, float* data, size_t frames)
@@ -398,6 +404,8 @@ static void extrasProcess(const JamesDspWrapper* wrapper, float* data, size_t fr
         dynamic_system_process_interleaved(wrapper->dynSystem, data, frames);
     if (wrapper->psychoBass && wrapper->psychoBass->enabled)
         psychoacoustic_bass_process_interleaved(wrapper->psychoBass, data, frames);
+    if (wrapper->mbc && wrapper->mbc->enabled)
+        mbc_process_interleaved(wrapper->mbc, data, frames);
     if (wrapper->fetCompressor && wrapper->fetCompressor->enabled)
         fet_compressor_process_interleaved(wrapper->fetCompressor, data, frames);
     if (wrapper->cure && wrapper->cure->enabled)
@@ -1832,6 +1840,34 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setDynamicSyste
     LOGD("JamesDspWrapper::setDynamicSystem: strength=%.2f, x=%.0f/%.0f, y=%.0f/%.0f, side=%.2f/%.2f, sr=%.0f",
          strength, xLowHz, xHighHz, yLowHz, yHighHz, sideGainLow, sideGainHigh,
          sampleRate);
+    return true;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setMbc(JNIEnv *env, jobject obj,
+    jlong self, jboolean enable, jdouble sampleRate, jfloatArray paramsObj)
+{
+    DECLARE_WRAPPER_B
+    if (wrapper->mbc == nullptr || paramsObj == nullptr)
+        return false;
+    jsize len = env->GetArrayLength(paramsObj);
+    if (len != MBC_PARAM_COUNT)
+    {
+        LOGE("JamesDspWrapper::setMbc: expected %d params, found %d",
+             MBC_PARAM_COUNT, len);
+        return false;
+    }
+    jfloat *params = env->GetFloatArrayElements(paramsObj, nullptr);
+    if (params == nullptr)
+        return false;
+
+    mbc_configure(wrapper->mbc, sampleRate, params);
+    mbc_set_enabled(wrapper->mbc, enable ? true : false);
+
+    env->ReleaseFloatArrayElements(paramsObj, params, JNI_ABORT);
+
+    LOGD("JamesDspWrapper::setMbc: enable=%d, sr=%.0f",
+         (int)(enable ? 1 : 0), sampleRate);
     return true;
 }
 

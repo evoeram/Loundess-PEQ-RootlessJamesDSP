@@ -298,6 +298,44 @@
     <string name="key_dynsystem_y_high" translatable="false">dynsystem_y_high</string>
     <string name="key_dynsystem_side_low" translatable="false">dynsystem_side_low</string>
     <string name="key_dynsystem_side_high" translatable="false">dynsystem_side_high</string>
+    <string name="key_mbc_enable" translatable="false">mbc_enable</string>
+    <string name="key_mbc_x1" translatable="false">mbc_x1</string>
+    <string name="key_mbc_x2" translatable="false">mbc_x2</string>
+    <string name="key_mbc_x3" translatable="false">mbc_x3</string>
+    <string name="key_mbc_x4" translatable="false">mbc_x4</string>
+    <string name="key_mbc_knee" translatable="false">mbc_knee</string>
+    <string name="key_mbc_knee_multi" translatable="false">mbc_knee_multi</string>
+    <string name="key_mbc_knee_auto" translatable="false">mbc_knee_auto</string>
+    <string name="key_mbc_gain_auto" translatable="false">mbc_gain_auto</string>
+    <string name="key_mbc_attack_auto" translatable="false">mbc_attack_auto</string>
+    <string name="key_mbc_release_auto" translatable="false">mbc_release_auto</string>
+    <string name="key_mbc_noclip" translatable="false">mbc_noclip</string>
+    <string name="key_mbc_attack" translatable="false">mbc_attack</string>
+    <string name="key_mbc_max_attack" translatable="false">mbc_max_attack</string>
+    <string name="key_mbc_release" translatable="false">mbc_release</string>
+    <string name="key_mbc_max_release" translatable="false">mbc_max_release</string>
+    <string name="key_mbc_crest" translatable="false">mbc_crest</string>
+    <string name="key_mbc_adapt" translatable="false">mbc_adapt</string>
+    <string name="key_mbc_b1_enable" translatable="false">mbc_b1_enable</string>
+    <string name="key_mbc_b2_enable" translatable="false">mbc_b2_enable</string>
+    <string name="key_mbc_b3_enable" translatable="false">mbc_b3_enable</string>
+    <string name="key_mbc_b4_enable" translatable="false">mbc_b4_enable</string>
+    <string name="key_mbc_b5_enable" translatable="false">mbc_b5_enable</string>
+    <string name="key_mbc_b1_threshold" translatable="false">mbc_b1_threshold</string>
+    <string name="key_mbc_b2_threshold" translatable="false">mbc_b2_threshold</string>
+    <string name="key_mbc_b3_threshold" translatable="false">mbc_b3_threshold</string>
+    <string name="key_mbc_b4_threshold" translatable="false">mbc_b4_threshold</string>
+    <string name="key_mbc_b5_threshold" translatable="false">mbc_b5_threshold</string>
+    <string name="key_mbc_b1_ratio" translatable="false">mbc_b1_ratio</string>
+    <string name="key_mbc_b2_ratio" translatable="false">mbc_b2_ratio</string>
+    <string name="key_mbc_b3_ratio" translatable="false">mbc_b3_ratio</string>
+    <string name="key_mbc_b4_ratio" translatable="false">mbc_b4_ratio</string>
+    <string name="key_mbc_b5_ratio" translatable="false">mbc_b5_ratio</string>
+    <string name="key_mbc_b1_gain" translatable="false">mbc_b1_gain</string>
+    <string name="key_mbc_b2_gain" translatable="false">mbc_b2_gain</string>
+    <string name="key_mbc_b3_gain" translatable="false">mbc_b3_gain</string>
+    <string name="key_mbc_b4_gain" translatable="false">mbc_b4_gain</string>
+    <string name="key_mbc_b5_gain" translatable="false">mbc_b5_gain</string>
 
     <string name="key_agc_enable" translatable="false">agc_enable</string>
     <string name="key_agc_target" translatable="false">agc_target</string>

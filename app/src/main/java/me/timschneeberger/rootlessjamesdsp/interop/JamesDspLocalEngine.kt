@@ -751,6 +751,21 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
         } ?: false
     }
 
+    override fun setMbc(
+        enable: Boolean,
+        sampleRate: Double,
+        params: FloatArray
+    ): Boolean {
+        if (enable && sampleRate <= 0.0) {
+            Timber.w("setMbc: skipping, sample rate not yet known ($sampleRate)")
+            return false
+        }
+        if (handle == 0L) return false
+        return withNativeHandle {
+            JamesDspWrapper.setMbc(it, enable, sampleRate, params)
+        } ?: false
+    }
+
     override fun setViperAgc(
         enable: Boolean,
         sampleRate: Double,

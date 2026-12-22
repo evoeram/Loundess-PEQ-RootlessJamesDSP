@@ -732,6 +732,17 @@ class JamesDspRemoteEngine(
         return configResult && enableResult
     }
 
+    override fun setMbc(
+        enable: Boolean,
+        sampleRate: Double,
+        params: FloatArray
+    ): Boolean {
+        // 89 floats per mbc.h: crossovers + per-band compressor surface.
+        val configResult = effect.setParameterFloatArray(1324, params) == AudioEffect.SUCCESS
+        val enableResult = effect.setParameter(1238, enable.toShort()) == AudioEffect.SUCCESS
+        return configResult && enableResult
+    }
+
     override fun setViperAgc(
         enable: Boolean,
         sampleRate: Double,

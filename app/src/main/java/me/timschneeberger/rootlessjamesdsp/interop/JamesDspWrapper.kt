@@ -250,6 +250,15 @@ object JamesDspWrapper {
         sideGainHigh: Double
     ): Boolean
 
+    // 5-band multiband compressor; params is the MBC_PARAM_COUNT float layout
+    // documented in mbc.h (crossovers + per-band compressor surface).
+    external fun setMbc(
+        self: JamesDspHandle,
+        enable: Boolean,
+        sampleRate: Double,
+        params: FloatArray
+    ): Boolean
+
     // AGC (slow envelope follower driving an even slower gain glide).
     external fun setViperAgc(
         self: JamesDspHandle,

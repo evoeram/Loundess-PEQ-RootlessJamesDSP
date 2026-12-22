@@ -103,6 +103,31 @@ class DspStressBenchmark {
         }
     }
 
+    /** MBC max-stress params: 89 floats per mbc.h. Heaviest settings:
+     * slope 2 (raw -2), knee 12 dB + multi 4, makeup 24 dB, crest 300 ms,
+     * adapt 16 s, all autos + no-clip on, all bands enabled. */
+    private fun mbcMaxParams(): FloatArray {
+        val p = FloatArray(4 + 5 * 17)
+        p[0] = 120f; p[1] = 500f; p[2] = 4000f; p[3] = 8000f
+        for (b in 0..4) {
+            val o = 4 + b * 17
+            p[o + 0] = -18f * 0.11512925f   // threshold raw
+            p[o + 1] = -2f                  // slope 2
+            p[o + 2] = 12f * 0.11512925f    // knee raw
+            p[o + 3] = 4f                   // knee multi
+            p[o + 4] = 24f * 0.11512925f    // gain raw
+            p[o + 5] = 0.001f               // attack
+            p[o + 6] = 0.100f               // max attack
+            p[o + 7] = 0.500f               // release
+            p[o + 8] = 0.500f               // max release
+            p[o + 9] = 0.300f               // crest
+            p[o + 10] = 16f                 // adapt seconds
+            p[o + 11] = 1f; p[o + 12] = 1f; p[o + 13] = 1f
+            p[o + 14] = 1f; p[o + 15] = 1f; p[o + 16] = 1f
+        }
+        return p
+    }
+
     private fun graphicEq31(): String {
         val bands = mutableListOf<String>()
         val freqs = doubleArrayOf(20.0, 25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0,
@@ -334,6 +359,9 @@ class DspStressBenchmark {
             JamesDspWrapper.setDynamicSystem(self, true, FS.toDouble(),
                 1.0, 2400.0, 12000.0, 200.0, 300.0, 1.0, 1.0)
         }
+        results["24i_mbc"] = timeStage("24i_mbc_max") { self ->
+            JamesDspWrapper.setMbc(self, true, FS.toDouble(), mbcMaxParams())
+        }
 
         // --- Liveprog sweep: one slot in the engine, so measure candidates
         // separately; these are the heaviest scripts shipped in assets.
@@ -389,6 +417,7 @@ class DspStressBenchmark {
                     1.0, 2400.0, 12000.0, 200.0, 300.0, 1.0, 1.0) &&
                 JamesDspWrapper.setTubeSimulator(self, true, FS.toDouble(), 0, 1.0, 1.0) &&
                 JamesDspWrapper.setAnalogX(self, true, FS.toDouble(), 2) &&
+                JamesDspWrapper.setMbc(self, true, FS.toDouble(), mbcMaxParams()) &&
                 JamesDspWrapper.setViperAgc(self, true, FS.toDouble(), 60.0, 12.0) &&
                 JamesDspWrapper.setCure(self, true, FS.toDouble(), 2) &&
                 JamesDspWrapper.setTape(self, true, FS.toDouble(), 4.0, 3.0, 80.0, 30.0, 6.0, 100.0) &&

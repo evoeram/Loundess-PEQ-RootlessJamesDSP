@@ -30,6 +30,7 @@ object Constants {
     const val PREF_TUBESIM = "dsp_tubesim"
     const val PREF_ANALOGX = "dsp_analogx"
     const val PREF_DYN_SYSTEM = "dsp_dynsystem"
+    const val PREF_MBC = "dsp_mbc"
     const val PREF_AGC = "dsp_agc"
     const val PREF_CURE = "dsp_cure"
     const val PREF_TAPE = "dsp_tape"

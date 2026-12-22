@@ -27,8 +27,64 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.se
 import timber.log.Timber
 import java.io.File
 import java.io.FileNotFoundException
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import java.io.FileReader
+
+/** Raw-domain conversion used by their CompressorUnits: dB * ln(10)/20. */
+private const val MBC_LOG_GAIN = 0.11512925464970229
+
+/** Builds the 89-float MBC config (see libjamesdsp jdsp/Effects/mbc.h):
+ * crossovers Hz + 5 bands x (thresholdRaw, ratioRaw, kneeRaw, kneeMulti,
+ * gainRaw, attack, maxAttack, release, maxRelease, crest, adapt, and the
+ * six 0/1 flags kneeAuto/gainAuto/attackAuto/releaseAuto/noClip/enable). */
+private fun buildMbcParams(
+    crossovers: FloatArray,
+    kneeDb: Double,
+    kneeMulti: Double,
+    attackMs: Float,
+    maxAttackMs: Float,
+    releaseMs: Float,
+    maxReleaseMs: Float,
+    crestMs: Float,
+    adaptAmount: Double,
+    kneeAuto: Boolean,
+    gainAuto: Boolean,
+    attackAuto: Boolean,
+    releaseAuto: Boolean,
+    noClip: Boolean,
+    bandEnable: Array<Boolean>,
+    bandThresholdDb: Array<Double>,
+    bandRatio: Array<Double>,
+    bandGainDb: Array<Float>
+): FloatArray {
+    val params = FloatArray(4 + 5 * 17)
+    for (k in 0..3)
+        params[k] = crossovers[k]
+    val adaptSeconds = exp(adaptAmount * 0.6931471805599453 * 2.0) // 4^amount
+    for (b in 0..4) {
+        val o = 4 + b * 17
+        params[o + 0] = (bandThresholdDb[b] * MBC_LOG_GAIN).toFloat()
+        val ratio = if (bandRatio[b] < 1.0) 1.0 else bandRatio[b]
+        params[o + 1] = (-(1.0 / ratio)).toFloat()
+        params[o + 2] = (kneeDb * MBC_LOG_GAIN).toFloat()
+        params[o + 3] = kneeMulti.toFloat()
+        params[o + 4] = bandGainDb[b] * MBC_LOG_GAIN.toFloat()
+        params[o + 5] = attackMs / 1000f
+        params[o + 6] = maxAttackMs / 1000f
+        params[o + 7] = releaseMs / 1000f
+        params[o + 8] = maxReleaseMs / 1000f
+        params[o + 9] = crestMs / 1000f
+        params[o + 10] = adaptSeconds.toFloat()
+        params[o + 11] = if (kneeAuto) 1f else 0f
+        params[o + 12] = if (gainAuto) 1f else 0f
+        params[o + 13] = if (attackAuto) 1f else 0f
+        params[o + 14] = if (releaseAuto) 1f else 0f
+        params[o + 15] = if (noClip) 1f else 0f
+        params[o + 16] = if (bandEnable[b]) 1f else 0f
+    }
+    return params
+}
 
 abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspWrapper.JamesDspCallbacks? = null) : AutoCloseable {
     abstract var enabled: Boolean
@@ -325,6 +381,61 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             val dynSysYHigh = cache.get(R.string.key_dynsystem_y_high, 80f).toDouble()
             val dynSysSideLow = cache.get(R.string.key_dynsystem_side_low, 50f) / 100.0
             val dynSysSideHigh = cache.get(R.string.key_dynsystem_side_high, 50f) / 100.0
+
+            cache.select(Constants.PREF_MBC)
+            val mbcEnabled = cache.get(R.string.key_mbc_enable, false)
+            val mbcX1 = cache.get(R.string.key_mbc_x1, 120f)
+            val mbcX2 = cache.get(R.string.key_mbc_x2, 500f)
+            val mbcX3 = cache.get(R.string.key_mbc_x3, 4000f)
+            val mbcX4 = cache.get(R.string.key_mbc_x4, 8000f)
+            val mbcKnee = cache.get(R.string.key_mbc_knee, 0f) / 10.0
+            val mbcKneeMulti = cache.get(R.string.key_mbc_knee_multi, 0f) / 10.0
+            val mbcKneeAuto = cache.get(R.string.key_mbc_knee_auto, true)
+            val mbcGainAuto = cache.get(R.string.key_mbc_gain_auto, true)
+            val mbcAttackAuto = cache.get(R.string.key_mbc_attack_auto, true)
+            val mbcReleaseAuto = cache.get(R.string.key_mbc_release_auto, true)
+            val mbcNoClip = cache.get(R.string.key_mbc_noclip, true)
+            val mbcAttack = cache.get(R.string.key_mbc_attack, 1f)
+            val mbcMaxAttack = cache.get(R.string.key_mbc_max_attack, 44f)
+            val mbcRelease = cache.get(R.string.key_mbc_release, 100f)
+            val mbcMaxRelease = cache.get(R.string.key_mbc_max_release, 200f)
+            val mbcCrest = cache.get(R.string.key_mbc_crest, 100f)
+            val mbcAdapt = cache.get(R.string.key_mbc_adapt, 5f) / 10.0
+            val mbcBandEnable = arrayOf(
+                cache.get(R.string.key_mbc_b1_enable, true),
+                cache.get(R.string.key_mbc_b2_enable, true),
+                cache.get(R.string.key_mbc_b3_enable, true),
+                cache.get(R.string.key_mbc_b4_enable, true),
+                cache.get(R.string.key_mbc_b5_enable, true)
+            )
+            val mbcBandThr = arrayOf(
+                cache.get(R.string.key_mbc_b1_threshold, -180f) / 10.0,
+                cache.get(R.string.key_mbc_b2_threshold, -180f) / 10.0,
+                cache.get(R.string.key_mbc_b3_threshold, -180f) / 10.0,
+                cache.get(R.string.key_mbc_b4_threshold, -180f) / 10.0,
+                cache.get(R.string.key_mbc_b5_threshold, -180f) / 10.0
+            )
+            val mbcBandRatio = arrayOf(
+                cache.get(R.string.key_mbc_b1_ratio, 20f) / 10.0,
+                cache.get(R.string.key_mbc_b2_ratio, 20f) / 10.0,
+                cache.get(R.string.key_mbc_b3_ratio, 20f) / 10.0,
+                cache.get(R.string.key_mbc_b4_ratio, 20f) / 10.0,
+                cache.get(R.string.key_mbc_b5_ratio, 20f) / 10.0
+            )
+            val mbcBandGain = arrayOf(
+                cache.get(R.string.key_mbc_b1_gain, 0f),
+                cache.get(R.string.key_mbc_b2_gain, 0f),
+                cache.get(R.string.key_mbc_b3_gain, 0f),
+                cache.get(R.string.key_mbc_b4_gain, 0f),
+                cache.get(R.string.key_mbc_b5_gain, 0f)
+            )
+            val mbcParams = buildMbcParams(
+                floatArrayOf(mbcX1, mbcX2, mbcX3, mbcX4),
+                mbcKnee, mbcKneeMulti, mbcAttack, mbcMaxAttack,
+                mbcRelease, mbcMaxRelease, mbcCrest, mbcAdapt,
+                mbcKneeAuto, mbcGainAuto, mbcAttackAuto, mbcReleaseAuto,
+                mbcNoClip, mbcBandEnable, mbcBandThr, mbcBandRatio, mbcBandGain
+            )
 
             cache.select(Constants.PREF_AGC)
             val agcEnabled = cache.get(R.string.key_agc_enable, false)
@@ -631,6 +742,9 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                             dynSysStrength, dynSysXLow, dynSysXHigh,
                             dynSysYLow, dynSysYHigh, dynSysSideLow, dynSysSideHigh
                         )
+                    }
+                    Constants.PREF_MBC -> {
+                        setMbc(mbcEnabled, sampleRate.toDouble(), mbcParams)
                     }
                     Constants.PREF_AGC -> {
                         setViperAgc(
@@ -1256,6 +1370,13 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         yHighHz: Double,
         sideGainLow: Double,
         sideGainHigh: Double
+    ): Boolean = false
+
+    // 5-band multiband compressor; params laid out per mbc.h (89 floats).
+    open fun setMbc(
+        enable: Boolean,
+        sampleRate: Double,
+        params: FloatArray
     ): Boolean = false
 
     // AGC: slow envelope follower driving an even slower gain glide.
