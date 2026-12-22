@@ -32,15 +32,18 @@ class JamesDspRemoteEngine(
 ) : JamesDspBaseEngine(context, callbacks) {
 
     private var convolverSampleRate = 0
+    /** Rate the head set on the effect was made for; 0 while none is. */
+    private var binauralSampleRate = 0
     private var lastEqLinearPhase: Boolean? = null
     private var forceGraphicEqUpload = false
 
     private val broadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Constants.ACTION_SAMPLE_RATE_UPDATED -> syncWithPreferences(arrayOf(Constants.PREF_CONVOLVER, Constants.PREF_PEQ, Constants.PREF_DYNAMICEQ, Constants.PREF_LOUDNESS))
+                Constants.ACTION_SAMPLE_RATE_UPDATED -> syncWithPreferences(arrayOf(Constants.PREF_CONVOLVER, Constants.PREF_PEQ, Constants.PREF_DYNAMICEQ, Constants.PREF_LOUDNESS, Constants.PREF_BINAURAL))
                 Constants.ACTION_PREFERENCES_UPDATED -> syncWithPreferences()
                 Constants.ACTION_SQUIG_PEQ_CHANGED -> syncWithPreferences(arrayOf(Constants.PREF_SQUIG, Constants.PREF_PEQ))
+                Constants.ACTION_BINAURAL_SET_READY -> syncWithPreferences(arrayOf(Constants.PREF_BINAURAL))
                 Constants.ACTION_SERVICE_RELOAD_LIVEPROG -> syncWithPreferences(arrayOf(Constants.PREF_LIVEPROG))
                 Constants.ACTION_SERVICE_HARD_REBOOT_CORE -> rebootEngine()
                 Constants.ACTION_SERVICE_SOFT_REBOOT_CORE -> { clearCache(); syncWithPreferences() }
@@ -68,6 +71,7 @@ class JamesDspRemoteEngine(
         filter.addAction(Constants.ACTION_PREFERENCES_UPDATED)
         filter.addAction(Constants.ACTION_SAMPLE_RATE_UPDATED)
         filter.addAction(Constants.ACTION_SQUIG_PEQ_CHANGED)
+        filter.addAction(Constants.ACTION_BINAURAL_SET_READY)
         filter.addAction(Constants.ACTION_SERVICE_RELOAD_LIVEPROG)
         filter.addAction(Constants.ACTION_SERVICE_HARD_REBOOT_CORE)
         filter.addAction(Constants.ACTION_SERVICE_SOFT_REBOOT_CORE)
@@ -302,8 +306,43 @@ class JamesDspRemoteEngine(
         return effect.setParameter(1205, enable.toShort()) == AudioEffect.SUCCESS
     }
 
+    override fun setBinauralInternal(
+        enable: Boolean, amount: Float, width: Float, surround: Float, height: Float, room: Float,
+        set: me.timschneeberger.rootlessjamesdsp.hrtf.BinauralSets.ForRate?,
+    ): Boolean {
+        if (enable && set != null) {
+            binauralSampleRate = set.fs
+            val prev = this.binauralHash
+            Timber.i("Binaural set hash before: $prev, current: ${set.hash}")
+            if (prev != set.hash) {
+                // Its own ids and buffer, so an impulse response and a head set
+                // being sent at the same time cannot overwrite each other.
+                effect.setParameterImpulseResponseBuffer(
+                    PARAM_HRIR_PART, PARAM_HRIR_COMMIT, set.hrir, 0,
+                    infoParameter = PARAM_HRIR_INFO,
+                    info = intArrayOf(set.hrir.size, me.timschneeberger.rootlessjamesdsp.hrtf.BinauralSpeakers.COUNT,
+                        set.taps, set.fs, set.cOff, partitionsFor(set.hrir.size)))
+                effect.setParameter(PARAM_HRIR_HASH, set.hash)
+            }
+        } else {
+            binauralSampleRate = 0
+        }
+        // The effect refuses the switch until a set has arrived.
+        val paramsResult = if (enable)
+            effect.setParameterFloatArray(PARAM_BINAURAL_PARAMS,
+                floatArrayOf(amount, width, surround, height, room)) == AudioEffect.SUCCESS
+        else true
+        return paramsResult and (effect.setParameter(PARAM_BINAURAL_ENABLE, enable.toShort()) == AudioEffect.SUCCESS)
+    }
+
     fun reloadConvolverIfSampleRateChanged() {
         val currentSampleRate = sampleRate.toInt()
+        // The head set of the Binaural upmix is made for one rate too; the
+        // effect plays nothing with a set for another rate until it is resent.
+        if (currentSampleRate > 0 && binauralSampleRate > 0 && currentSampleRate != binauralSampleRate) {
+            Timber.i("Binaural set rate changed from ${binauralSampleRate}Hz to ${currentSampleRate}Hz")
+            syncWithPreferences(arrayOf(Constants.PREF_BINAURAL))
+        }
         if (currentSampleRate > 0 && currentSampleRate != convolverSampleRate) {
             Timber.i(
                 "Sample rate changed from ${convolverSampleRate}Hz to ${currentSampleRate}Hz; "
@@ -713,6 +752,8 @@ class JamesDspRemoteEngine(
         get() = effect.getParameterInt(30002) ?: -1
     val convolverHash: Int
         get() = effect.getParameterInt(30003) ?: -1
+    val binauralHash: Int
+        get() = effect.getParameterInt(30004) ?: -1
 
     enum class PluginState {
         Unavailable,
@@ -723,6 +764,17 @@ class JamesDspRemoteEngine(
     companion object {
         private val EFFECT_TYPE_CUSTOM = UUID.fromString("f98765f4-c321-5de6-9a45-123459495ab2")
         private val EFFECT_JAMESDSP = UUID.fromString("f27317f4-c984-4de6-9a90-545759495bf2")
+
+        /** Enable flag (short) for the Binaural upmix in the root-mode effect. */
+        private const val PARAM_BINAURAL_ENABLE = 1229
+        /** Five floats: amount, width, surround, height, room (percent). */
+        private const val PARAM_BINAURAL_PARAMS = 1309
+        /** The head set's payload: geometry, 4096-float parts, commit, hash. */
+        private const val PARAM_HRIR_INFO = 9998
+        private const val PARAM_HRIR_PART = 12002
+        private const val PARAM_HRIR_COMMIT = 10011
+        private const val PARAM_HRIR_HASH = 25004
+        private fun partitionsFor(floats: Int) = (floats + 4095) / 4096
         // AudioManager.VOLUME_CHANGED_ACTION is a hidden API
         private const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
 

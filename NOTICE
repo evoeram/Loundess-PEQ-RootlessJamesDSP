@@ -186,6 +186,41 @@ relief in the EQ editors, blocklist screen, routing observer and quit path
 Each port remains under the GNU General Public License v3.0, like the rest of
 this repository.
 
+Binaural upmix (engine and app)
+-------------------------------
+Files:
+  app/src/main/cpp/libjamesdsp/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/binauralUpmix.c
+  app/src/main/cpp/libjamesdsp/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/stftCommon.h
+  app/src/main/cpp/libsofareader/
+  app/src/main/java/me/timschneeberger/rootlessjamesdsp/hrtf/
+  app/src/main/res/xml/dsp_binaural_preferences.xml
+  third_party/libmysofa/
+  app/src/main/assets/hrtf/mit_kemar_normal_pinna.sofa
+
+The binaural upmix effect (stereo spread over nine fixed virtual speakers and
+rendered through a head related impulse response set), the SOFA file reader
+(librv4asofa, built on the vendored SOFA reader part of libmysofa) and the
+head-set management UI are ported from RootlessViPER4Android,
+https://github.com/alienware377/RootlessViPER4Android (Copyright (c)
+alienware377 and contributors), GNU General Public License v3.0
+(commits 6c40ad52, 0927886d, aa8817e2), adapted to this repository's fixed
+effect order and root-mode effect parameter protocol.
+
+The vendored libmysofa part is BSD 3-Clause, Copyright (c) Christian Hoene,
+Symonics GmbH; see third_party/libmysofa/LICENSE. Upstream:
+https://github.com/hoene/libmysofa (release 1.3.5).
+
+The built-in head set is the MIT KEMAR normal pinna measurement from the
+official SOFA (SOFA Acoustics) database, converted by the Acoustics Research
+Institute, Austrian Academy of Sciences. Its licence grants use with no
+restrictions on condition that Gardner, W. G. and Martin, K. D. (1995), "HRTF
+measurements of a KEMAR", J. Acoust. Soc. Am. 97(6), 3907-3908 is cited.
+Source: https://www.sofacoustics.org/ (also
+https://sound.media.mit.edu/resources/KEMAR.html for the original measurements).
+
+The engine port and this port remain under the GNU General Public License
+v3.0, like the rest of this repository.
+
 LUFS normalizer
 ---------------
 Files:

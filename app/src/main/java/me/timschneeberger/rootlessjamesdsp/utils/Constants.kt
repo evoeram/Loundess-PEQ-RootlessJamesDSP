@@ -35,6 +35,7 @@ object Constants {
     const val PREF_NOSR2R = "dsp_nosr2r"
     const val PREF_MEASUREMENT = "dsp_measurement"
     const val PREF_SQUIG = "dsp_squig"
+    const val PREF_BINAURAL = "dsp_binaural"
 
     // Default string values
     const val DEFAULT_CONVOLVER_ADVIMP = "-80;-100;0;0;0;0"
@@ -48,6 +49,8 @@ object Constants {
     // Intent actions
     const val ACTION_PREFERENCES_UPDATED = BuildConfig.APPLICATION_ID + ".action.preferences.UPDATED"
     const val ACTION_SAMPLE_RATE_UPDATED = BuildConfig.APPLICATION_ID + ".action.sample_rate.UPDATED"
+    /** A head set for the Binaural upmix finished preparing, or failed to. */
+    const val ACTION_BINAURAL_SET_READY = BuildConfig.APPLICATION_ID + ".action.binaural.SET_READY"
     const val ACTION_PRESET_LOADED = BuildConfig.APPLICATION_ID + ".action.preset.LOADED"
     const val ACTION_GRAPHIC_EQ_CHANGED = BuildConfig.APPLICATION_ID + ".action.preferences.graphiceq.CHANGED"
     /** Both EQ switches were set from outside their cards (graphic EQ to PEQ); the cards should reread them. */

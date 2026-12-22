@@ -286,6 +286,30 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
         return withNativeHandle { JamesDspWrapper.setStereoEnhancement(it, enable, level) } ?: false
     }
 
+    /** Hash of the head set last handed to this engine, so it is sent once. */
+    private var binauralHash = 0
+
+    override fun setBinauralInternal(
+        enable: Boolean, amount: Float, width: Float, surround: Float, height: Float, room: Float,
+        set: me.timschneeberger.rootlessjamesdsp.hrtf.BinauralSets.ForRate?,
+    ): Boolean {
+        if (enable && set != null && set.hash != binauralHash) {
+            val loaded = withNativeHandle {
+                JamesDspWrapper.setBinauralHrir(it, set.hrir,
+                    me.timschneeberger.rootlessjamesdsp.hrtf.BinauralSpeakers.COUNT, set.taps, set.fs, set.cOff)
+            } ?: false
+            if (!loaded) {
+                Timber.e("setBinaural: the engine refused the head set")
+                withNativeHandle { JamesDspWrapper.setBinaural(it, false, amount, width, surround, height, room) }
+                return false
+            }
+            binauralHash = set.hash
+        }
+        return withNativeHandle {
+            JamesDspWrapper.setBinaural(it, enable && set != null, amount, width, surround, height, room)
+        } ?: false
+    }
+
     override fun setVacuumTube(enable: Boolean, level: Float): Boolean
     {
         return withNativeHandle { JamesDspWrapper.setVacuumTube(it, enable, level) } ?: false

@@ -48,6 +48,9 @@ object JamesDspWrapper {
     external fun setCrossfeed(self: JamesDspHandle, enable: Boolean, mode: Int, customFcut: Int, customFeed: Int): Boolean
     external fun setBassBoost(self: JamesDspHandle, enable: Boolean, maxGain: Float): Boolean
     external fun setStereoEnhancement(self: JamesDspHandle, enable: Boolean, level: Float): Boolean
+    external fun setBinaural(self: JamesDspHandle, enable: Boolean, amount: Float, width: Float, surround: Float, height: Float, room: Float): Boolean
+    /** The nine pairs of the head set, left ear then right, taps each, already at the engine's rate. */
+    external fun setBinauralHrir(self: JamesDspHandle, hrir: FloatArray, speakers: Int, taps: Int, fs: Int, cOff: Int): Boolean
     external fun setVacuumTube(self: JamesDspHandle, enable: Boolean, level: Float): Boolean
     external fun setHarmonicExpander(self: JamesDspHandle, enable: Boolean, harmonicGains: FloatArray, crossoverFreq: Float, mix: Float): Boolean
     external fun setSubHarmonicExpander(self: JamesDspHandle, enable: Boolean, subHarmonicGains: FloatArray, crossoverFreq: Float, mix: Float): Boolean

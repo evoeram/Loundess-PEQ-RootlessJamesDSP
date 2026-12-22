@@ -31,6 +31,7 @@ import me.timschneeberger.rootlessjamesdsp.liveprog.EelParser
 import me.timschneeberger.rootlessjamesdsp.preference.CompanderPreference
 import me.timschneeberger.rootlessjamesdsp.preference.EqualizerPreference
 import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
+import me.timschneeberger.rootlessjamesdsp.hrtf.BinauralSets
 import me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
 import me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
 import me.timschneeberger.rootlessjamesdsp.utils.AudioSampleRateDetector
@@ -57,12 +58,14 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
     private var recyclerView: RecyclerView? = null
     private var reportedProcessingSampleRate: Int? = null
     private var convolverStatusUpdater: (() -> Unit)? = null
+    private var binauralStatusUpdater: (() -> Unit)? = null
     private var applyingVoiceIsolationPreset = false
 
     private val listener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             requireContext().sendLocalBroadcast(Intent(Constants.ACTION_PREFERENCES_UPDATED))
             convolverStatusUpdater?.invoke()
+            binauralStatusUpdater?.invoke()
 
             // Squig Live: sync key_squig_enable → key_squig_peq_enable so the
             // toggle on the main card actually controls the DSP engine.
@@ -112,6 +115,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                         .roundToInt()
                     convolverStatusUpdater?.invoke()
                 }
+                Constants.ACTION_BINAURAL_SET_READY -> binauralStatusUpdater?.invoke()
                 Constants.ACTION_EQ_SWITCHES_CHANGED -> {
                     // Converting the graphic EQ to the PEQ set both switches
                     // behind these cards; show what is stored now.
@@ -148,11 +152,13 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         requireContext().registerLocalReceiver(receiver, IntentFilter().apply {
             addAction(Constants.ACTION_PRESET_LOADED)
             addAction(Constants.ACTION_REPORT_SAMPLE_RATE)
+            addAction(Constants.ACTION_BINAURAL_SET_READY)
             addAction(Constants.ACTION_EQ_SWITCHES_CHANGED)
         })
 
         when(args.getInt(BUNDLE_XML_RES)) {
             R.xml.dsp_convolver_preferences -> setupConvolverSampleRateFiles()
+            R.xml.dsp_binaural_preferences -> setupBinaural()
             R.xml.dsp_loudness_preferences -> {
                 setupLoudnessCalibration()
                 setupLoudnessTuningLabels()
@@ -806,6 +812,51 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         }
     }
 
+    /**
+     * The Binaural upmix card: the file picker only while a file is the
+     * source, and a line saying which head is in use, with its citation or
+     * licence, or why it could not be loaded.
+     */
+    private fun setupBinaural() {
+        val sp = preferenceManager.sharedPreferences ?: return
+        val status = findPreference<Preference>("binaural_set_status") ?: return
+        val file = findPreference<FileLibraryPreference>(getString(R.string.key_binaural_file))
+        val kSource = getString(R.string.key_binaural_source)
+        val kFile = getString(R.string.key_binaural_file)
+        val kEnable = getString(R.string.key_binaural_enable)
+        val kEven = getString(R.string.key_binaural_even_out)
+        var lastChoice: String? = null
+
+        fun update() {
+            val ctx = context ?: return
+            val source = sp.getString(kSource, BinauralSets.SOURCE_BUILTIN) ?: BinauralSets.SOURCE_BUILTIN
+            val path = sp.getString(kFile, "").orEmpty()
+            val enabled = sp.getBoolean(kEnable, false)
+            val evenOut = sp.getBoolean(kEven, true)
+            file?.isVisible = source == BinauralSets.SOURCE_FILE
+            // A new choice of file or source gets a fresh try even if an
+            // earlier one failed.
+            val choice = "$source|$path"
+            if (lastChoice != null && lastChoice != choice) BinauralSets.forgetFailures()
+            lastChoice = choice
+            val src = BinauralSets.source(ctx, source, path)
+            status.summary = when {
+                src == null -> getString(R.string.binaural_status_no_file)
+                BinauralSets.failure(src, evenOut) != null -> BinauralSets.failure(src, evenOut)
+                src.builtIn -> getString(R.string.binaural_status_builtin)
+                BinauralSets.isWorking(src, evenOut) -> getString(R.string.binaural_status_working)
+                else -> BinauralSets.cached(ctx, src, evenOut)?.let { set ->
+                    val title = listOf(set.database, set.title).filter { it.isNotBlank() }
+                        .joinToString(", ").ifBlank { getString(R.string.binaural_status_untitled) }
+                    if (set.license.isBlank()) getString(R.string.binaural_status_file_no_licence, title)
+                    else getString(R.string.binaural_status_file, title, set.license)
+                } ?: getString(if (enabled) R.string.binaural_status_working else R.string.binaural_status_off)
+            }
+        }
+        binauralStatusUpdater = ::update
+        update()
+    }
+
     private fun setupConvolverSampleRateFiles() {
         val assignmentPreference = findPreference<Preference>(
             getString(R.string.key_convolver_sample_rate_files)
@@ -947,6 +998,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
 
     override fun onDestroy() {
         convolverStatusUpdater = null
+        binauralStatusUpdater = null
         super.onDestroy()
         requireContext().unregisterLocalReceiver(receiver)
         prefsApp.unregisterOnSharedPreferenceChangeListener(listener)

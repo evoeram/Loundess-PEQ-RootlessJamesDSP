@@ -73,6 +73,22 @@
             android:action="android.intent.action.VIEW"
             android:data="https://github.com/james34602" />
     </Preference>
+    <Preference
+        android:title="libmysofa"
+        android:summary="Christian Hoene, Symonics GmbH: reading SOFA head measurement files for the Binaural upmix (BSD 3-clause). Used in a separate, locked-down helper process"
+        app:iconSpaceReserved="false">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://github.com/hoene/libmysofa" />
+    </Preference>
+    <Preference
+        android:title="MIT KEMAR head measurements"
+        android:summary="Bill Gardner and Keith Martin, MIT Media Lab: the built-in head of the Binaural upmix. Gardner and Martin (1995), HRTF measurements of a KEMAR, J. Acoust. Soc. Am. 97(6), 3907 to 3908. SOFA conversion by the Acoustics Research Institute, Austrian Academy of Sciences"
+        app:iconSpaceReserved="false">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://sound.media.mit.edu/resources/KEMAR.html" />
+    </Preference>
 
     <PreferenceCategory
         android:key="@string/key_translators"
