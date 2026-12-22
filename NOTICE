@@ -140,6 +140,26 @@ Copyright (c) alienware377 and contributors
 This port remains under the GNU General Public License v3.0, like the rest of
 this repository.
 
+Loudness correction, off-thread design
+-------------------------------------
+Files:
+  app/src/main/cpp/libjamesdsp-wrapper/loudness/LoudnessCorrectionProcessor.cpp
+  app/src/main/cpp/libjamesdsp-wrapper/loudness/LoudnessCorrectionProcessor.h
+
+The design pipeline (a generation counter bumped by every design request, the
+coefficients worked out off the audio thread from a snapshot, and a finished
+design installed only when no newer request started meanwhile) is ported from
+RootlessViPER4Android, https://github.com/alienware377/RootlessViPER4Android
+(commit 2860bc23, "Design the loudness filters outside the audio lock on a
+volume step"), adapted from its engine lock to this repository's wrapper
+processor. The Kotlin-side tracking of the level smooth volume holds follows
+commit 659c5293 of the same repository.
+
+Copyright (c) alienware377 and contributors
+
+This port remains under the GNU General Public License v3.0, like the rest of
+this repository.
+
 LUFS normalizer
 ---------------
 Files:

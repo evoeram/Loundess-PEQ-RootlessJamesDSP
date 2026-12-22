@@ -1358,6 +1358,11 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     }
 
     private fun applySmoothVolume() {
+        // Loudness correction follows the heard level, not the held index
+        // (port 659c5293): the index stays put while smooth volume holds, so
+        // the engine adds the held level to it.
+        if (::engine.isInitialized)
+            engine.setSmoothVolumeHoldDb(smoothVolumeDb)
         // Direct Mode: no AudioTrack, apply via DynamicsProcessing input gain
         if (processingMode == ProcessingMode.DIRECT) {
             AndroidEq.setSmoothVolumeDb(smoothVolumeDb)

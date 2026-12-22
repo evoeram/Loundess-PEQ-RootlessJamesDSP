@@ -627,11 +627,27 @@ class JamesDspRemoteEngine(
         context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
     }
 
+    /* The level smooth volume holds the playback at, in dB under the held
+       media volume index (port of 659c5293). The index alone says nothing
+       about the heard level while smooth volume holds it. */
+    @Volatile
+    private var smoothVolumeHoldDb = 0.0
+
+    override fun setSmoothVolumeHoldDb(db: Double) {
+        smoothVolumeHoldDb = db
+        if (volumeReceiverRegistered)
+            pushLoudnessVolume()
+    }
+
+    private fun pushLoudnessVolume() {
+        val volDb = (getCurrentMediaVolumeDb() + smoothVolumeHoldDb).coerceIn(-100.0, 0.0)
+        setLoudnessCorrectionVolume(volDb)
+    }
+
     private val volumeReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(ctx: android.content.Context?, intent: android.content.Intent?) {
             if (intent?.action == VOLUME_CHANGED_ACTION) {
-                val volDb = getCurrentMediaVolumeDb()
-                setLoudnessCorrectionVolume(volDb)
+                pushLoudnessVolume()
             }
         }
     }
@@ -647,9 +663,8 @@ class JamesDspRemoteEngine(
             }
             volumeReceiverRegistered = true
             // Push initial volume
-            val volDb = getCurrentMediaVolumeDb()
-            setLoudnessCorrectionVolume(volDb)
-            Timber.d("Loudness auto-volume tracking enabled (vol=%.1f dB)", volDb)
+            pushLoudnessVolume()
+            Timber.d("Loudness auto-volume tracking enabled (vol=%.1f dB)", getCurrentMediaVolumeDb() + smoothVolumeHoldDb)
         } else if (!enable && volumeReceiverRegistered) {
             try {
                 context.unregisterReceiver(volumeReceiver)

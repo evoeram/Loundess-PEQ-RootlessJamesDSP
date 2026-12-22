@@ -122,7 +122,15 @@ class LoudnessGraphPreference : Preference, SharedPreferences.OnSharedPreference
         val autoVolume = prefs.getBoolean(context.getString(R.string.key_loudness_auto_volume), false)
 
         val volume = if (autoVolume) {
-            getSystemVolumeDb()
+            // The heard level: while smooth volume holds the media volume,
+            // the index stays put and the level moves under it (port 659c5293).
+            // The smooth volume keys live in the app namespace, not the card's.
+            val appPrefs = PreferenceCache.getPreferences(context, Constants.PREF_APP)
+            val hold = if (appPrefs.getBoolean(
+                    context.getString(R.string.key_smooth_volume_enabled), false))
+                appPrefs.getFloat(context.getString(R.string.key_smooth_volume_db), 0f).toDouble()
+            else 0.0
+            getSystemVolumeDb() + hold
         } else {
             prefs.getFloat(context.getString(R.string.key_loudness_volume), 0f).toDouble()
         }

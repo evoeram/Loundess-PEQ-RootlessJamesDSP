@@ -636,11 +636,30 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     }
 
+    /* The level smooth volume holds the playback at, in dB under the held
+       media volume index (port of 659c5293). While smooth volume holds, the
+       system index stays where it was held and the level moves under it in
+       the engine, so the index alone no longer says how loud the music is;
+       the loudness correction follows index + held level. 0 when smooth
+       volume is not holding. */
+    @Volatile
+    private var smoothVolumeHoldDb = 0.0
+
+    override fun setSmoothVolumeHoldDb(db: Double) {
+        smoothVolumeHoldDb = db
+        if (volumeReceiverRegistered)
+            pushLoudnessVolume()
+    }
+
+    private fun pushLoudnessVolume() {
+        val volDb = (getCurrentMediaVolumeDb() + smoothVolumeHoldDb).coerceIn(-100.0, 0.0)
+        withNativeHandle { JamesDspWrapper.setLoudnessCorrectionVolume(it, volDb) }
+    }
+
     private val volumeReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
             if (intent?.action == VOLUME_CHANGED_ACTION) {
-                val volDb = getCurrentMediaVolumeDb()
-                withNativeHandle { JamesDspWrapper.setLoudnessCorrectionVolume(it, volDb) }
+                pushLoudnessVolume()
             }
         }
     }
@@ -656,9 +675,8 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
             }
             volumeReceiverRegistered = true
             // Push initial volume
-            val volDb = getCurrentMediaVolumeDb()
-            withNativeHandle { JamesDspWrapper.setLoudnessCorrectionVolume(it, volDb) }
-            Timber.d("Loudness auto-volume tracking enabled (vol=%.1f dB)", volDb)
+            pushLoudnessVolume()
+            Timber.d("Loudness auto-volume tracking enabled (vol=%.1f dB)", getCurrentMediaVolumeDb() + smoothVolumeHoldDb)
         } else if (!enable && volumeReceiverRegistered) {
             try {
                 context.unregisterReceiver(volumeReceiver)

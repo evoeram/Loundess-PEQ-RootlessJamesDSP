@@ -774,6 +774,13 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
     // Smooth volume (root mode): separate output gain stage that stays active
     // even when the user disables the output control card
     open fun setSmoothVolumeDb(db: Double): Boolean = false
+
+    // The level smooth volume holds the playback at, in dB under the held
+    // media volume index (port of 659c5293). While smooth volume holds, the
+    // system index stays put and the level moves under it, so the loudness
+    // correction follows index + held level. 0 when smooth volume is not
+    // holding.
+    open fun setSmoothVolumeHoldDb(db: Double) {}
     abstract fun setReverb(enable: Boolean, preset: Int): Boolean
     abstract fun setCrossfeed(enable: Boolean, mode: Int): Boolean
     abstract fun setCrossfeedCustom(enable: Boolean, fcut: Int, feed: Int): Boolean

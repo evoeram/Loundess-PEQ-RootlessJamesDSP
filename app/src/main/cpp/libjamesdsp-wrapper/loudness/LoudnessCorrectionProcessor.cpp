@@ -16,15 +16,13 @@
 
 LoudnessCorrectionProcessor::LoudnessCorrectionProcessor()
     : volumeDb(0.0)
-    , coeffsDirty(true)
     , enabled(false)
-    , attFactor(1.0)
-    , neutral(true)
-    , activeMode(LOUDNESS_MODE_CLASSIC)
-    , activeSubsonicStages(0)
-    , activeSubsonicFirstOrder(false)
-    , isoPreampLinear(1.0)
-    , isoActiveBandCount(0)
+    , designGen(0)
+    , publishedGen(0)
+    , appliedGen(0)
+    , designerAlive(false)
+    , designWake(false)
+    , designStop(false)
 {
     config.sampleRate = 48000.0;
     config.referenceLevel = 0.0;
@@ -43,10 +41,40 @@ LoudnessCorrectionProcessor::LoudnessCorrectionProcessor()
     config.subsonicFreq = 20.0;
     config.subsonicOrder = 4;
     config.subsonicQ = 0.707;
+
+    applied.attFactor = 1.0;
+    applied.neutral = true;
+    applied.activeMode = LOUDNESS_MODE_CLASSIC;
+    applied.activeSubsonicStages = 0;
+    applied.activeSubsonicFirstOrder = false;
+    applied.isoPreampLinear = 1.0;
+    applied.isoActiveBandCount = 0;
+    published = applied;
+
+    try
+    {
+        designer = std::thread(&LoudnessCorrectionProcessor::designerLoop, this);
+        designerAlive = true;
+    }
+    catch (...)
+    {
+        // No designer thread: process*() falls back to the old lazy
+        // audio-thread recomputation.
+        designerAlive = false;
+    }
 }
 
 LoudnessCorrectionProcessor::~LoudnessCorrectionProcessor()
 {
+    if (designerAlive)
+    {
+        {
+            std::lock_guard<std::mutex> lock(designMutex);
+            designStop = true;
+        }
+        designCv.notify_one();
+        designer.join();
+    }
 }
 
 void LoudnessCorrectionProcessor::configure(double sr, double refLevel,
@@ -61,22 +89,91 @@ void LoudnessCorrectionProcessor::configure(double sr, double refLevel,
     config.mode = (modeParam == LOUDNESS_MODE_ISO226) ? LOUDNESS_MODE_ISO226
                                                       : LOUDNESS_MODE_CLASSIC;
 
-    // Коэффициенты и biquad-state здесь не трогаем (BUG-06): аудио-поток
-    // сам пересчитает их по dirty-флагу из целостного снапшота. До пересчёта
-    // продолжают звучать старые коэффициенты — переход между блоками, без
-    // обращения к полурасписанным параметрам.
-    coeffsDirty.store(true, std::memory_order_release);
+    // Коэффициенты и biquad-state здесь не трогаем (BUG-06): их пересчитает
+    // поток-дизайнер из целостного снапшота. До публикации нового дизайна
+    // продолжают звучать старые коэффициенты — переход между блоками.
+    requestDesign();
 }
 
 void LoudnessCorrectionProcessor::setVolume(double vol)
 {
     volumeDb.store(vol, std::memory_order_release);
-    coeffsDirty.store(true, std::memory_order_release);
+    requestDesign();
 }
 
 void LoudnessCorrectionProcessor::setEnabled(bool en)
 {
     enabled.store(en, std::memory_order_release);
+}
+
+// Design pipeline, ported from RootlessViPER4Android 2860bc23 ("Design the
+// loudness filters outside the audio lock on a volume step"): the settings
+// are snapshotted under a short lock, the design (pure maths on that
+// snapshot) runs on the designer thread, and the result is published only if
+// no newer request started meanwhile — a late result never replaces a newer
+// design.
+void LoudnessCorrectionProcessor::requestDesign()
+{
+    designGen.fetch_add(1, std::memory_order_acq_rel);
+    {
+        std::lock_guard<std::mutex> lock(designMutex);
+        designWake = true;
+    }
+    designCv.notify_one();
+}
+
+void LoudnessCorrectionProcessor::designOnce()
+{
+    // Snapshot of everything a design reads: the settings and the volume.
+    ConfigParams cfg;
+    {
+        std::lock_guard<std::mutex> lock(configMutex);
+        cfg = config;
+    }
+    const double vol = volumeDb.load(std::memory_order_acquire);
+    const unsigned gen = designGen.load(std::memory_order_acquire);
+
+    // The ISO band fit and the cascade peak search: a few thousand
+    // transcendentals, worked out here so the audio thread, which runs the
+    // blocks, is not held up by them.
+    CoeffBlock block;
+    recomputeCoefficients(vol, cfg, block);
+
+    std::lock_guard<std::mutex> lock(publishMutex);
+    // Anything that requested a design in the meantime (other settings, a new
+    // rate, a newer volume) will design from a snapshot that already includes
+    // this one, so this design is out of date and must not be published.
+    if (designGen.load(std::memory_order_acquire) != gen)
+        return;
+    published = std::move(block);
+    publishedGen.store(gen, std::memory_order_release);
+}
+
+void LoudnessCorrectionProcessor::designerLoop()
+{
+    std::unique_lock<std::mutex> lock(designMutex);
+    for (;;)
+    {
+        designCv.wait(lock, [this] { return designWake || designStop; });
+        if (designStop)
+            return;
+        designWake = false;
+        lock.unlock();
+        designOnce();
+        lock.lock();
+    }
+}
+
+void LoudnessCorrectionProcessor::adoptPublished()
+{
+    // Strictly newer only: a synchronous design made at startup (before the
+    // first publish) recorded a generation the designer may still be behind.
+    const unsigned pub = publishedGen.load(std::memory_order_acquire);
+    if (pub == 0 || pub <= appliedGen)
+        return;
+    std::lock_guard<std::mutex> lock(publishMutex);
+    applied = published;
+    appliedGen = publishedGen.load(std::memory_order_relaxed);
 }
 
 void LoudnessCorrectionProcessor::setTuningParams(
@@ -93,7 +190,7 @@ void LoudnessCorrectionProcessor::setTuningParams(
     config.hsRatio    = (pHsRatio < 0.0)    ? 0.0     : (pHsRatio > 1.0 ? 1.0 : pHsRatio);
     config.isoBasePhon = (pIsoBasePhon < 20.0) ? 20.0 : (pIsoBasePhon > 90.0 ? 90.0 : pIsoBasePhon);
     config.isoQ       = (pIsoQ < 0.1)       ? 0.1    : (pIsoQ > 24.0 ? 24.0 : pIsoQ);
-    coeffsDirty.store(true, std::memory_order_release);
+    requestDesign();
 }
 
 void LoudnessCorrectionProcessor::setSubsonicFilter(bool enable, double freq, int order, double qFactor)
@@ -103,7 +200,7 @@ void LoudnessCorrectionProcessor::setSubsonicFilter(bool enable, double freq, in
     config.subsonicFreq    = (freq < 5.0)     ? 5.0     : (freq > 200.0 ? 200.0 : freq);
     config.subsonicOrder   = (order < 1)      ? 1       : (order > 8 ? 8 : order);
     config.subsonicQ       = (qFactor < 0.1)  ? 0.1     : (qFactor > 2.0 ? 2.0 : qFactor);
-    coeffsDirty.store(true, std::memory_order_release);
+    requestDesign();
 }
 
 void LoudnessCorrectionProcessor::getLowShelfParams(const ConfigParams& cfg,
@@ -161,8 +258,30 @@ void LoudnessCorrectionProcessor::getHighShelfParams(const ConfigParams& cfg,
 }
 
 void LoudnessCorrectionProcessor::recomputeCoefficients(double volume,
-                                                        const ConfigParams& cfg)
+                                                        const ConfigParams& cfg,
+                                                        CoeffBlock& out)
 {
+    /* The design writes into [out] only: on the designer thread this is the
+       private staging block, so no filter a block is running through is
+       touched. The references keep the original body readable. */
+    double& attFactor = out.attFactor;
+    bool& neutral = out.neutral;
+    int& activeMode = out.activeMode;
+    int& activeSubsonicStages = out.activeSubsonicStages;
+    bool& activeSubsonicFirstOrder = out.activeSubsonicFirstOrder;
+    double& isoPreampLinear = out.isoPreampLinear;
+    int& isoActiveBandCount = out.isoActiveBandCount;
+    BiQuad& lowShelfL = out.lowShelfL;
+    BiQuad& lowShelfR = out.lowShelfR;
+    BiQuad& highShelfL = out.highShelfL;
+    BiQuad& highShelfR = out.highShelfR;
+    BiQuad (&subsonicL)[MAX_SUBSONIC_STAGES] = out.subsonicL;
+    BiQuad (&subsonicR)[MAX_SUBSONIC_STAGES] = out.subsonicR;
+    FirstOrderHighPass& subsonicFirstL = out.subsonicFirstL;
+    FirstOrderHighPass& subsonicFirstR = out.subsonicFirstR;
+    BiQuad (&isoBandsL)[ISO226_NUM_BANDS] = out.isoBandsL;
+    BiQuad (&isoBandsR)[ISO226_NUM_BANDS] = out.isoBandsR;
+
     if (cfg.mode == LOUDNESS_MODE_ISO226)
     {
         // ---- ISO 226:2023 mode ----
@@ -347,25 +466,28 @@ void LoudnessCorrectionProcessor::processInterleaved(float* data, size_t numFram
     if (!enabled)
         return;
 
-    // Lazily recompute coefficients if volume or parameters changed
-    if (coeffsDirty.load(std::memory_order_acquire))
+    // Adopt the latest published design (designer thread), or at startup,
+    // before any design is published, work one out here like the old lazy
+    // path did.
+    adoptPublished();
+    if (appliedGen == 0)
     {
         ConfigParams cfg;
         {
             std::lock_guard<std::mutex> lock(configMutex);
             cfg = config;
         }
-        double vol = volumeDb.load(std::memory_order_acquire);
-        recomputeCoefficients(vol, cfg);
-        coeffsDirty.store(false, std::memory_order_release);
+        recomputeCoefficients(volumeDb.load(std::memory_order_acquire), cfg, applied);
+        appliedGen = designGen.load(std::memory_order_acquire);
     }
 
     // The subsonic filter runs even when the loudness correction is neutral,
     // so bypass only when there is nothing to apply at all.
-    int numSubsonicStages = activeSubsonicStages;
-    bool subsonicFirstOrderActive = activeSubsonicFirstOrder;
+    const CoeffBlock& b = applied;
+    int numSubsonicStages = b.activeSubsonicStages;
+    bool subsonicFirstOrderActive = b.activeSubsonicFirstOrder;
 
-    if (neutral && numSubsonicStages == 0 && !subsonicFirstOrderActive)
+    if (b.neutral && numSubsonicStages == 0 && !subsonicFirstOrderActive)
         return; // near-zero correction and no subsonic filter: bypass
 
     // Ensure temp buffers are large enough
@@ -398,29 +520,33 @@ void LoudnessCorrectionProcessor::processDeinterleaved(float* left, float* right
     if (!enabled)
         return;
 
-    // The interleaved path already recomputes coefficients; if called
-    // directly, check dirty flag here too.
-    if (coeffsDirty.load(std::memory_order_acquire))
+    // The interleaved path already adopts a design; if called directly,
+    // adopt here too (same startup fallback as there).
+    adoptPublished();
+    if (appliedGen == 0)
     {
         ConfigParams cfg;
         {
             std::lock_guard<std::mutex> lock(configMutex);
             cfg = config;
         }
-        double vol = volumeDb.load(std::memory_order_acquire);
-        recomputeCoefficients(vol, cfg);
-        coeffsDirty.store(false, std::memory_order_release);
+        recomputeCoefficients(volumeDb.load(std::memory_order_acquire), cfg, applied);
+        appliedGen = designGen.load(std::memory_order_acquire);
     }
 
-    // Subsonic filter runs independently of loudness neutral/bypass
-    int numSubsonicStages = activeSubsonicStages;
-    bool subsonicFirstOrderActive = activeSubsonicFirstOrder;
+    // The audio thread works through its own copy; the designer never
+    // touches it.
+    CoeffBlock& b = applied;
 
-    if (neutral && numSubsonicStages == 0 && !subsonicFirstOrderActive)
+    // Subsonic filter runs independently of loudness neutral/bypass
+    int numSubsonicStages = b.activeSubsonicStages;
+    bool subsonicFirstOrderActive = b.activeSubsonicFirstOrder;
+
+    if (b.neutral && numSubsonicStages == 0 && !subsonicFirstOrderActive)
         return;
 
     // If only subsonic is active (neutral loudness), apply just the HP cascade
-    if (neutral)
+    if (b.neutral)
     {
         for (size_t i = 0; i < numFrames; ++i)
         {
@@ -428,34 +554,34 @@ void LoudnessCorrectionProcessor::processDeinterleaved(float* left, float* right
             double sR = right[i];
             if (subsonicFirstOrderActive)
             {
-                sL = subsonicFirstL.process(sL);
-                sR = subsonicFirstR.process(sR);
+                sL = b.subsonicFirstL.process(sL);
+                sR = b.subsonicFirstR.process(sR);
             }
             for (int s = 0; s < numSubsonicStages && s < MAX_SUBSONIC_STAGES; s++)
             {
-                sL = subsonicL[s].process(sL);
-                sR = subsonicR[s].process(sR);
+                sL = b.subsonicL[s].process(sL);
+                sR = b.subsonicR[s].process(sR);
             }
             left[i]  = (float)sL;
             right[i] = (float)sR;
         }
-        subsonicFirstL.removeDenormals();
-        subsonicFirstR.removeDenormals();
+        b.subsonicFirstL.removeDenormals();
+        b.subsonicFirstR.removeDenormals();
         for (int s = 0; s < numSubsonicStages && s < MAX_SUBSONIC_STAGES; s++)
         {
-            subsonicL[s].removeDenormals();
-            subsonicR[s].removeDenormals();
+            b.subsonicL[s].removeDenormals();
+            b.subsonicR[s].removeDenormals();
         }
         return;
     }
 
-    if (activeMode == LOUDNESS_MODE_ISO226)
+    if (b.activeMode == LOUDNESS_MODE_ISO226)
     {
         // ISO 226 mode: 29-band peaking EQ cascade with pre-amp
-        if (isoActiveBandCount == 0)
+        if (b.isoActiveBandCount == 0)
             return;
 
-        double preamp = isoPreampLinear;
+        double preamp = b.isoPreampLinear;
         for (size_t i = 0; i < numFrames; ++i)
         {
             double sampleL = left[i];
@@ -464,22 +590,22 @@ void LoudnessCorrectionProcessor::processDeinterleaved(float* left, float* right
             // Subsonic HP filter before loudness correction
             if (subsonicFirstOrderActive)
             {
-                sampleL = subsonicFirstL.process(sampleL);
-                sampleR = subsonicFirstR.process(sampleR);
+                sampleL = b.subsonicFirstL.process(sampleL);
+                sampleR = b.subsonicFirstR.process(sampleR);
             }
             for (int s = 0; s < numSubsonicStages && s < MAX_SUBSONIC_STAGES; s++)
             {
-                sampleL = subsonicL[s].process(sampleL);
-                sampleR = subsonicR[s].process(sampleR);
+                sampleL = b.subsonicL[s].process(sampleL);
+                sampleR = b.subsonicR[s].process(sampleR);
             }
 
             sampleL *= preamp;
             sampleR *= preamp;
 
-            for (int b = 0; b < ISO226_NUM_BANDS; b++)
+            for (int band = 0; band < ISO226_NUM_BANDS; band++)
             {
-                sampleL = isoBandsL[b].process(sampleL);
-                sampleR = isoBandsR[b].process(sampleR);
+                sampleL = b.isoBandsL[band].process(sampleL);
+                sampleR = b.isoBandsR[band].process(sampleR);
             }
 
             left[i]  = (float)sampleL;
@@ -487,17 +613,17 @@ void LoudnessCorrectionProcessor::processDeinterleaved(float* left, float* right
         }
 
         // Remove denormals periodically
-        subsonicFirstL.removeDenormals();
-        subsonicFirstR.removeDenormals();
-        for (int b = 0; b < ISO226_NUM_BANDS; b++)
+        b.subsonicFirstL.removeDenormals();
+        b.subsonicFirstR.removeDenormals();
+        for (int band = 0; band < ISO226_NUM_BANDS; band++)
         {
-            isoBandsL[b].removeDenormals();
-            isoBandsR[b].removeDenormals();
+            b.isoBandsL[band].removeDenormals();
+            b.isoBandsR[band].removeDenormals();
         }
         for (int s = 0; s < numSubsonicStages && s < MAX_SUBSONIC_STAGES; s++)
         {
-            subsonicL[s].removeDenormals();
-            subsonicR[s].removeDenormals();
+            b.subsonicL[s].removeDenormals();
+            b.subsonicR[s].removeDenormals();
         }
         return;
     }
@@ -511,40 +637,40 @@ void LoudnessCorrectionProcessor::processDeinterleaved(float* left, float* right
         // Subsonic HP filter before loudness correction
         if (subsonicFirstOrderActive)
         {
-            sampleL = subsonicFirstL.process(sampleL);
-            sampleR = subsonicFirstR.process(sampleR);
+            sampleL = b.subsonicFirstL.process(sampleL);
+            sampleR = b.subsonicFirstR.process(sampleR);
         }
         for (int s = 0; s < numSubsonicStages && s < MAX_SUBSONIC_STAGES; s++)
         {
-            sampleL = subsonicL[s].process(sampleL);
-            sampleR = subsonicR[s].process(sampleR);
+            sampleL = b.subsonicL[s].process(sampleL);
+            sampleR = b.subsonicR[s].process(sampleR);
         }
 
         // Low shelf → pre-amp attenuation → high shelf
-        sampleL = lowShelfL.process(sampleL);
-        sampleR = lowShelfR.process(sampleR);
+        sampleL = b.lowShelfL.process(sampleL);
+        sampleR = b.lowShelfR.process(sampleR);
 
-        sampleL *= attFactor;
-        sampleR *= attFactor;
+        sampleL *= b.attFactor;
+        sampleR *= b.attFactor;
 
-        sampleL = highShelfL.process(sampleL);
-        sampleR = highShelfR.process(sampleR);
+        sampleL = b.highShelfL.process(sampleL);
+        sampleR = b.highShelfR.process(sampleR);
 
         left[i]  = (float)sampleL;
         right[i] = (float)sampleR;
     }
 
     // Remove denormals periodically to prevent CPU spikes
-    subsonicFirstL.removeDenormals();
-    subsonicFirstR.removeDenormals();
-    lowShelfL.removeDenormals();
-    lowShelfR.removeDenormals();
-    highShelfL.removeDenormals();
-    highShelfR.removeDenormals();
+    b.subsonicFirstL.removeDenormals();
+    b.subsonicFirstR.removeDenormals();
+    b.lowShelfL.removeDenormals();
+    b.lowShelfR.removeDenormals();
+    b.highShelfL.removeDenormals();
+    b.highShelfR.removeDenormals();
     for (int s = 0; s < numSubsonicStages && s < MAX_SUBSONIC_STAGES; s++)
     {
-        subsonicL[s].removeDenormals();
-        subsonicR[s].removeDenormals();
+        b.subsonicL[s].removeDenormals();
+        b.subsonicR[s].removeDenormals();
     }
 }
 

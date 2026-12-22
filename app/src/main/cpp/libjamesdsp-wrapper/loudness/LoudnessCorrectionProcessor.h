@@ -25,8 +25,13 @@
  *  - No Windows VolumeController / background polling thread. The current
  *    playback volume is pushed in from the Kotlin layer (which can read the
  *    Android media stream volume) via setVolume().
- *  - Coefficient recomputation happens lazily on the audio thread when the
- *    volume parameter has changed (lock-free via std::atomic<double>).
+ *  - Coefficient recomputation runs on a background designer thread, not on
+ *    the audio thread (ported from RootlessViPER4Android 2860bc23, which
+ *    moved the same work outside the engine lock): a design request bumps a
+ *    generation counter, the designer snapshots the config, works out the
+ *    coefficients off-thread and publishes them; the audio thread adopts a
+ *    published design at the next block boundary and a late result for an
+ *    older generation never replaces a newer one.
  *  - Uses the existing ported BiQuad class with S-slope shelf mode, which
  *    produces coefficient math identical to the original's
  *    upDateBiquadCoefficients() runtime update path.
@@ -38,8 +43,10 @@
 
 #include "../biquad/BiQuad.h"
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <thread>
 #include <vector>
 
 /* Loudness compensation mode */
@@ -172,41 +179,64 @@ private:
     ConfigParams config;
     std::mutex configMutex;
 
-    // Current volume — written from config thread, read on audio thread
+    // Current volume — written from config thread, read by the designer
     std::atomic<double> volumeDb;
-    // Flag: parameters changed and coefficients need recomputation
-    std::atomic<bool> coeffsDirty;
 
     std::atomic<bool> enabled;
 
-    // ---- Coefficient block: written only by recomputeCoefficients() on the
-    // audio thread, read only by process*() on the audio thread ----
-    double attFactor;
-    bool neutral;
-    int activeMode;
-    int activeSubsonicStages;
-    bool activeSubsonicFirstOrder;
-
-    // Per-channel biquads (stereo)
-    BiQuad lowShelfL;
-    BiQuad lowShelfR;
-    BiQuad highShelfL;
-    BiQuad highShelfR;
-
-    // ---- Subsonic (infrasonic) high-pass filter ----
     static const int MAX_SUBSONIC_STAGES = 4; // 4 biquads = 8th order
-    BiQuad subsonicL[MAX_SUBSONIC_STAGES];
-    BiQuad subsonicR[MAX_SUBSONIC_STAGES];
-    FirstOrderHighPass subsonicFirstL; // odd-order trailing stage
-    FirstOrderHighPass subsonicFirstR;
 
-    // ---- ISO 226 mode: 29-band peaking EQ cascade ----
-    BiQuad isoBandsL[ISO226_NUM_BANDS];
-    BiQuad isoBandsR[ISO226_NUM_BANDS];
-    double isoPreampLinear;
-    int isoActiveBandCount;
+    /* Everything recomputeCoefficients() produces: the scalar gates and the
+       whole filter cascade with fresh state. The audio thread processes
+       through its own copy, so a design in flight never touches filters a
+       block is running through. */
+    struct CoeffBlock
+    {
+        double attFactor;
+        bool neutral;
+        int activeMode;
+        int activeSubsonicStages;
+        bool activeSubsonicFirstOrder;
 
-    // Temp buffers for deinterleaved processing
+        BiQuad lowShelfL;
+        BiQuad lowShelfR;
+        BiQuad highShelfL;
+        BiQuad highShelfR;
+
+        BiQuad subsonicL[MAX_SUBSONIC_STAGES];
+        BiQuad subsonicR[MAX_SUBSONIC_STAGES];
+        FirstOrderHighPass subsonicFirstL; // odd-order trailing stage
+        FirstOrderHighPass subsonicFirstR;
+
+        BiQuad isoBandsL[ISO226_NUM_BANDS];
+        BiQuad isoBandsR[ISO226_NUM_BANDS];
+        double isoPreampLinear;
+        int isoActiveBandCount;
+    };
+
+    // ---- Design pipeline (ported from 2860bc23) ----
+    // designGen counts design requests. The designer snapshots config+volume,
+    // remembers the gen, works out the coefficients without any lock the
+    // audio thread waits on, and publishes only if no newer request arrived.
+    // published holds the latest finished design under publishMutex; applied
+    // is the audio thread's own copy, adopted at a block boundary.
+    std::atomic<unsigned> designGen;
+    std::atomic<unsigned> publishedGen;
+    unsigned appliedGen;
+    CoeffBlock published;
+    mutable std::mutex publishMutex;
+    CoeffBlock applied;
+
+    // Designer thread: sleeps on designCv until a requestDesign() sets
+    // designWake, then runs one design and sleeps again.
+    std::thread designer;
+    bool designerAlive;
+    std::mutex designMutex;
+    std::condition_variable designCv;
+    bool designWake;
+    bool designStop;
+
+    // ---- Temp buffers for deinterleaved processing (audio thread only) ----
     std::vector<float> tmpL;
     std::vector<float> tmpR;
 
@@ -217,17 +247,32 @@ private:
     void getHighShelfParams(const ConfigParams& cfg, double volume,
                             double& freq, double& s, double& gain);
 
-    // Recompute biquad coefficients from the current volume + parameters.
-    // Audio-thread only; [cfg] is the config snapshot copied under
-    // configMutex. Filter state policy: biquads are rebuilt with cleared
-    // state (same as the pre-BUG-06 behaviour), which is applied between
-    // audio blocks — a click-free boundary.
-    void recomputeCoefficients(double volume, const ConfigParams& cfg);
+    // Recompute biquad coefficients from the given volume + parameters into
+    // [out]. Runs on the designer thread (or on the audio thread once at
+    // startup before the first design is published, like the old lazy path).
+    // Pure maths on the snapshot: it touches no shared state but [out].
+    // Filter state policy: biquads are rebuilt with cleared state, which is
+    // applied between audio blocks — a click-free boundary.
+    void recomputeCoefficients(double volume, const ConfigParams& cfg,
+                               CoeffBlock& out);
 
     // Compute ISO 226:2023 loudness correction gains for all 29 bands.
     // Returns the max positive gain (for pre-amp computation).
     double computeIso226Gains(const ConfigParams& cfg, double volume,
                               double gains[ISO226_NUM_BANDS]);
+
+    // ---- Design pipeline helpers ----
+    // Bump the design generation and wake the designer. Called by every
+    // setter that changes what the design depends on.
+    void requestDesign();
+    // One design pass: snapshot config+volume, work out the coefficients,
+    // publish unless a newer request overtook this one.
+    void designOnce();
+    // Designer thread body.
+    void designerLoop();
+    // Audio thread: adopt the latest published design, if any. Cheap: a copy
+    // of one small block, once per change, never mid-block.
+    void adoptPublished();
 
     // ISO 226:2023 Table 1 data (29 one-third-octave bands)
     static const double iso226Freqs[ISO226_NUM_BANDS];
