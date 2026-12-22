@@ -2,6 +2,7 @@ package me.timschneeberger.rootlessjamesdsp.interop
 
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.StringRes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -35,7 +36,20 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
 
     private val syncScope = CoroutineScope(Dispatchers.IO)
     private val syncMutex = Mutex()
-    protected val cache = PreferenceCache(context)
+    protected val cache = PreferenceCache(context) { keyName(it) }
+
+    /** The preference key behind a string resource. Open so tests need no resources. */
+    protected open fun keyName(@StringRes res: Int): String = context.getString(res)
+
+    /**
+     * Every write on an effect screen asks for a sync, a slider drag many
+     * times a second. Requests are merged: one sync runs at a time, and one
+     * more follows if anything arrived meanwhile, reading the latest values.
+     * (Ported from RootlessViPER4Android 81aecc9c.)
+     */
+    private val syncCoalescer = SyncCoalescer(syncScope, SyncCoalescer.DEFAULT_MIN_INTERVAL_MS) { forced ->
+        syncWithPreferencesAsync(forced)
+    }
 
     override fun close() {
         Timber.d("Closing engine")
@@ -44,9 +58,7 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
     }
 
     open fun syncWithPreferences(forceUpdateNamespaces: Array<String>? = null) {
-        syncScope.launch {
-            syncWithPreferencesAsync(forceUpdateNamespaces)
-        }
+        syncCoalescer.request(forceUpdateNamespaces?.asList())
     }
 
     fun clearCache() {
@@ -59,8 +71,8 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         })
     }
 
-    private suspend fun syncWithPreferencesAsync(forceUpdateNamespaces: Array<String>? = null) {
-        Timber.d("Synchronizing with preferences... (forced: %s)", forceUpdateNamespaces?.joinToString(";") { it })
+    private suspend fun syncWithPreferencesAsync(forceUpdateNamespaces: Set<String> = emptySet()) {
+        Timber.d("Synchronizing with preferences... (forced: %s)", forceUpdateNamespaces.joinToString(";"))
 
         syncMutex.withLock {
             cache.select(Constants.PREF_OUTPUT)
@@ -255,7 +267,7 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             val convolverAdvImp = cache.get(R.string.key_convolver_adv_imp, Constants.DEFAULT_CONVOLVER_ADVIMP)
             val convolverMode = cache.get(R.string.key_convolver_mode, "0").toInt()
 
-            val targets = (cache.changedNamespaces + (forceUpdateNamespaces ?: arrayOf())).toMutableList()
+            val targets = (cache.changedNamespaces + forceUpdateNamespaces).toMutableList()
             // Deduplicate: a namespace appearing in both changed + forced would
             // otherwise be applied twice; for PEQ/SQUIG that means the second
             // pass overwrites the merged cascade from the first pass with
