@@ -19,9 +19,12 @@ import java.nio.FloatBuffer
  * the first four hops, which is offline warm-up for the cold normalisation state. Here the state is
  * seeded from the metadata instead and the sliding window runs with one hop of delay.
  */
-internal class DpdfNetProcessor(model: ByteArray) : EnhancerBackend {
+internal class DpdfNetProcessor(
+    model: ByteArray,
+    intraOpThreads: Int = 2,
+) : EnhancerBackend {
     private val environment = OrtEnvironment.getEnvironment()
-    private val sharedSession = OnnxSessionPool.acquire(environment, model, intraOpThreads = 2)
+    private val sharedSession = OnnxSessionPool.acquire(environment, model, intraOpThreads)
     private val session: OrtSession get() = sharedSession.session
     private val metadata: Map<String, String>
 

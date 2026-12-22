@@ -6,6 +6,7 @@
 #include <string>
 #include <jni.h>
 #include <vector>
+#include <sched.h>
 
 #include "JamesDspWrapper.h"
 #include "JArrayList.h"
@@ -1738,4 +1739,32 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *, void *)
 #endif
     LOGD("JNI_OnLoad called")
     return JNI_VERSION_1_6;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_nativeSetThreadAffinity(
+    JNIEnv *, jobject, jlong mask)
+{
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    for (int cpu = 0; cpu < 64; cpu++)
+        if (mask & (1LL << cpu))
+            CPU_SET(cpu, &set);
+    // pid 0 = calling thread; fails cleanly if the mask leaves the cgroup
+    return sched_setaffinity(0, sizeof(set), &set) == 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_nativeGetThreadAffinity(
+    JNIEnv *, jobject)
+{
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    if (sched_getaffinity(0, sizeof(set), &set) != 0)
+        return 0;
+    jlong mask = 0;
+    for (int cpu = 0; cpu < CPU_SETSIZE && cpu < 64; cpu++)
+        if (CPU_ISSET(cpu, &set))
+            mask |= (1LL << cpu);
+    return mask;
 }

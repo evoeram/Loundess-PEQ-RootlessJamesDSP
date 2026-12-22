@@ -2,6 +2,7 @@ package me.timschneeberger.rootlessjamesdsp.voiceisolation
 
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import me.timschneeberger.rootlessjamesdsp.utils.RealtimeAffinity
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -44,7 +45,13 @@ internal object OnnxSessionPool {
                     // parked thread is microseconds against a 10 ms hop budget.
                     addConfigEntry("session.intra_op.allow_spinning", "0")
                 }
-                Entry(key, options.use { environment.createSession(model, it) })
+                // The ORT thread pool inherits the creating thread's affinity;
+                // creating the session from a big-core-pinned thread keeps the
+                // pool off the LITTLE cluster
+                val previousAffinity = RealtimeAffinity.pin()
+                val session = options.use { environment.createSession(model, it) }
+                RealtimeAffinity.restore(previousAffinity)
+                Entry(key, session)
             }
             entry.refs.incrementAndGet()
             return SharedSession(entry)

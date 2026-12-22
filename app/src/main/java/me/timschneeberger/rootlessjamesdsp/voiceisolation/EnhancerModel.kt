@@ -32,7 +32,7 @@ enum class EnhancerModel(
     internal fun create(modelBytes: List<ByteArray>): EnhancerBackend = when (this) {
         GTCRN -> GtcrnProcessor(modelBytes.first())
         DEEPFILTERNET3 -> DeepFilterNet3Processor(modelBytes)
-        DPDFNET2, DPDFNET8 -> DpdfNetProcessor(modelBytes.first())
+        DPDFNET2, DPDFNET8 -> DpdfNetProcessor(modelBytes.first(), intraOpThreads = 2)
     }
 
     companion object {

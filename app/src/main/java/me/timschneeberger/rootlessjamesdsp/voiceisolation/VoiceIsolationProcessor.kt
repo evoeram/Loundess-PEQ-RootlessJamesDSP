@@ -1,6 +1,7 @@
 package me.timschneeberger.rootlessjamesdsp.voiceisolation
 
 import android.content.Context
+import me.timschneeberger.rootlessjamesdsp.utils.RealtimeAffinity
 import timber.log.Timber
 import kotlin.math.log10
 
@@ -179,6 +180,9 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
         val latencyMs: Float get() = channels.first().latencyMs
         var outputPeak = 0f
 
+        /** Mono models run a single chain on the downmix, duplicated into both ears. */
+        private val mono = model.mono
+
         private var scratch: FloatArray = FloatArray(0)
 
         // The two channels are independent chains sharing nothing but the interleaved buffer, so
@@ -204,14 +208,22 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
         private var taskOffset = 0
         private var taskSettings: VoiceIsolationSettings? = null
 
+        /** Set with the task; workers beyond channel 0 skip mono blocks. */
+        @Volatile
+        private var taskMono = false
+
         private fun startWorker(channel: Int): Thread = Thread {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
+            // The scheduler places these on LITTLE cores without help, where the
+            // heavy models miss their hop budget outright
+            RealtimeAffinity.pin()
             var lastSeq = 0L
             while (true) {
                 var buffer: FloatArray? = null
                 var frames = 0
                 var offset = 0
                 var settings: VoiceIsolationSettings? = null
+                var monoTask = false
                 synchronized(workerLock) {
                     while (!workerClosed && blockSeq == lastSeq) {
                         try {
@@ -226,9 +238,13 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
                     frames = taskFrames
                     offset = taskOffset
                     settings = taskSettings
+                    monoTask = taskMono
                 }
                 if (buffer == null) break
-                try {
+                // Mono contract: channel 0 runs the single downmixed chain, the
+                // other workers only acknowledge the block
+                val skip = monoTask && channel != 0
+                if (!skip) try {
                     channels[channel].process(buffer, channel, frames, offset, settings!!)
                 } catch (e: Exception) {
                     // Проваливаем ошибку в caller через workerFailure; doneSeq всё равно
@@ -256,20 +272,38 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
         fun process(buffer: FloatArray, frames: Int, offset: Int, settings: VoiceIsolationSettings) {
             val lock = workerLock
             val mySeq: Long
+            if (mono) {
+                // EnhancerModel.mono contract: heavy models that cannot afford one
+                // inference per channel per hop run on the mono downmix instead.
+                // Both ears get the downmix, channel 0's chain produces the result
+                // and it is duplicated into channel 1 afterwards.
+                var index = offset
+                val last = offset + frames * 2
+                while (index < last) {
+                    val mid = 0.5f * (buffer[index] + buffer[index + 1])
+                    buffer[index] = mid
+                    buffer[index + 1] = mid
+                    index += 2
+                }
+            }
             synchronized(lock) {
                 taskBuffer = buffer
                 taskFrames = frames
                 taskOffset = offset
                 taskSettings = settings
+                taskMono = mono
                 mySeq = ++blockSeq
                 lock.notifyAll()
             }
-            // Оба канала уходят на воркеры параллельно друг другу; caller-поток
-            // тем временем продолжает тянуть DSP-цепочку и чтение аудио.
+            // Оба канала уходят на воркеры параллельно друг другу (в mono-режиме
+            // работает только канал 0); caller-поток тем временем продолжает
+            // тянуть DSP-цепочку и чтение аудио.
             var interrupted = false
             var failure: Exception? = null
             synchronized(lock) {
-                while (!workerClosed && doneSeq.any { it < mySeq }) {
+                while (!workerClosed) {
+                    val pending = if (mono) doneSeq[0] < mySeq else doneSeq.any { it < mySeq }
+                    if (!pending) break
                     try {
                         lock.wait()
                     } catch (e: InterruptedException) {
@@ -288,6 +322,15 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
             when {
                 failure != null -> throw failure!!
                 interrupted -> return
+            }
+            if (mono) {
+                // Duplicate the isolated channel into the other ear
+                var index = offset
+                val last = offset + frames * 2
+                while (index < last) {
+                    buffer[index + 1] = buffer[index]
+                    index += 2
+                }
             }
             var index = offset
             val last = offset + frames * 2

@@ -51,6 +51,7 @@ import me.timschneeberger.rootlessjamesdsp.latency.PcmWriteUnits
 import me.timschneeberger.rootlessjamesdsp.latency.QueueController
 import me.timschneeberger.rootlessjamesdsp.voiceisolation.PlaybackBufferAdapter
 import me.timschneeberger.rootlessjamesdsp.flavor.CrashlyticsImpl
+import me.timschneeberger.rootlessjamesdsp.utils.RealtimeAffinity
 import me.timschneeberger.rootlessjamesdsp.interop.JamesDspLocalEngine
 import me.timschneeberger.rootlessjamesdsp.interop.ProcessorMessageHandler
 import me.timschneeberger.rootlessjamesdsp.model.IEffectSession
@@ -985,6 +986,8 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 } catch (ex: Exception) {
                     Timber.w("Failed to set capture URGENT_AUDIO priority: ${ex.message}")
                 }
+                // The DSP chain is real-time work; keep it off the LITTLE cluster
+                RealtimeAffinity.pin()
                 // Rebuilding the processing pipeline must not overwrite the current
                 // session-aware notification with a false "idle" state.
                 if (loopbackCapture) {
