@@ -356,6 +356,26 @@
     <string name="fieldsurround_summary">Mid/side reshaping: widens stereo difference content and adjusts the center image</string>
     <string name="fieldsurround_strength">Surround strength</string>
     <string name="fieldsurround_mid">Mid image control</string>
+    <string name="psycho_bass_enable">Psychoacoustic bass</string>
+    <string name="psycho_bass_summary">Regenerates bass harmonics so small speakers create the perception of deep bass</string>
+    <string name="psycho_bass_cutoff">Cutoff frequency</string>
+    <string name="psycho_bass_intensity">Harmonic intensity</string>
+    <string name="psycho_bass_order">Harmonic order</string>
+    <string name="psycho_bass_original">Original level</string>
+    <string name="stereo_imager_enable">Stereo imager</string>
+    <string name="stereo_imager_summary">Three-band width control: shape the stereo image of lows, mids and highs separately</string>
+    <string name="stereo_imager_low_width">Low width</string>
+    <string name="stereo_imager_mid_width">Mid width</string>
+    <string name="stereo_imager_high_width">High width</string>
+    <string name="stereo_imager_low_xover">Low crossover</string>
+    <string name="stereo_imager_high_xover">High crossover</string>
+    <string name="diffsurround_enable">Differential surround</string>
+    <string name="diffsurround_summary">Delays the stereo difference signal and adds it out of phase, pulling ambience behind you</string>
+    <string name="diffsurround_delay">Delay</string>
+    <string name="diffsurround_reverse">Reverse</string>
+    <string name="diffsurround_reverse_summary">Flips the polarity of the injected surround signal</string>
+    <string name="diffsurround_mix">Wet/dry mix</string>
+    <string name="diffsurround_lp">Low-pass cutoff (0 = off)</string>
 
     <string name="agc_enable">AGC (auto gain)</string>
     <string name="agc_summary">Slow automatic gain control: rides the program level towards a target with very gentle movement, suitable for quiet sources</string>

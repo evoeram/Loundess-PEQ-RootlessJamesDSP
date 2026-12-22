@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
+        android:disableDependentsState="false"
+        android:key="@string/key_diffsurround_enable"
+        android:title="@string/diffsurround_enable"
+        android:summary="@string/diffsurround_summary"
+        android:icon="@drawable/ic_twotone_speaker_24dp"
+        app:iconSpaceReserved="false">
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_diffsurround_delay"
+            android:title="@string/diffsurround_delay"
+            android:defaultValue="50"
+            app:minValue="10"
+            app:maxValue="200"
+            app:seekBarIncrement="5"
+            app:unit=" ms"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+        <SwitchPreferenceCompat
+            android:key="@string/key_diffsurround_reverse"
+            android:title="@string/diffsurround_reverse"
+            android:summary="@string/diffsurround_reverse_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_diffsurround_mix"
+            android:title="@string/diffsurround_mix"
+            android:defaultValue="100"
+            app:minValue="0"
+            app:maxValue="100"
+            app:seekBarIncrement="1"
+            app:unit="%"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_diffsurround_lp"
+            android:title="@string/diffsurround_lp"
+            android:defaultValue="0"
+            app:minValue="0"
+            app:maxValue="20000"
+            app:seekBarIncrement="500"
+            app:unit=" Hz"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+    </me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup>
+
+</PreferenceScreen>

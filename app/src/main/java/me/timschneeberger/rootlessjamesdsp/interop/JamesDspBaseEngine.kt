@@ -270,6 +270,28 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             val fieldSurroundStrength = cache.get(R.string.key_fieldsurround_strength, 30f).toDouble()
             val fieldSurroundMid = cache.get(R.string.key_fieldsurround_mid, 50f).toDouble()
 
+            cache.select(Constants.PREF_PSYCHOACOUSTIC_BASS)
+            val psychoBassEnabled = cache.get(R.string.key_psycho_bass_enable, false)
+            val psychoBassCutoff = cache.get(R.string.key_psycho_bass_cutoff, 80f).toDouble()
+            val psychoBassIntensity = cache.get(R.string.key_psycho_bass_intensity, 50f) / 100.0
+            val psychoBassOrder = cache.get(R.string.key_psycho_bass_order, "3").toInt()
+            val psychoBassOriginal = cache.get(R.string.key_psycho_bass_original, 100f) / 100.0
+
+            cache.select(Constants.PREF_STEREO_IMAGER)
+            val imagerEnabled = cache.get(R.string.key_stereo_imager_enable, false)
+            val imagerLowWidth = cache.get(R.string.key_stereo_imager_low_width, 100f) / 100.0
+            val imagerMidWidth = cache.get(R.string.key_stereo_imager_mid_width, 100f) / 100.0
+            val imagerHighWidth = cache.get(R.string.key_stereo_imager_high_width, 100f) / 100.0
+            val imagerLowXover = cache.get(R.string.key_stereo_imager_low_xover, 200f).toDouble()
+            val imagerHighXover = cache.get(R.string.key_stereo_imager_high_xover, 4000f).toDouble()
+
+            cache.select(Constants.PREF_DIFFSURROUND)
+            val diffSurroundEnabled = cache.get(R.string.key_diffsurround_enable, false)
+            val diffSurroundDelay = cache.get(R.string.key_diffsurround_delay, 50f) / 10.0
+            val diffSurroundReverse = cache.get(R.string.key_diffsurround_reverse, false)
+            val diffSurroundMix = cache.get(R.string.key_diffsurround_mix, 100f) / 100.0
+            val diffSurroundLp = cache.get(R.string.key_diffsurround_lp, 0f).toDouble()
+
             cache.select(Constants.PREF_AGC)
             val agcEnabled = cache.get(R.string.key_agc_enable, false)
             val agcTarget = cache.get(R.string.key_agc_target, 30f).toDouble()
@@ -523,6 +545,27 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                         setFieldSurround(
                             fieldSurroundEnabled,
                             fieldSurroundStrength, fieldSurroundMid
+                        )
+                    }
+                    Constants.PREF_PSYCHOACOUSTIC_BASS -> {
+                        setPsychoacousticBass(
+                            psychoBassEnabled, sampleRate.toDouble(),
+                            psychoBassCutoff, psychoBassIntensity,
+                            psychoBassOrder, psychoBassOriginal
+                        )
+                    }
+                    Constants.PREF_STEREO_IMAGER -> {
+                        setStereoImager(
+                            imagerEnabled, sampleRate.toDouble(),
+                            imagerLowWidth, imagerMidWidth, imagerHighWidth,
+                            imagerLowXover, imagerHighXover
+                        )
+                    }
+                    Constants.PREF_DIFFSURROUND -> {
+                        setDiffSurround(
+                            diffSurroundEnabled, sampleRate.toDouble(),
+                            diffSurroundDelay, diffSurroundReverse,
+                            diffSurroundMix, diffSurroundLp
                         )
                     }
                     Constants.PREF_AGC -> {
@@ -1075,6 +1118,39 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         enable: Boolean,
         strengthPct: Double,
         midImagePct: Double
+    ): Boolean = false
+
+    // Psychoacoustic bass: low band + regenerated harmonics for small speakers.
+    // cutoffHz: 60..150, intensity: 0..1, harmonicOrder: 2..5, originalLevel: 0..1.
+    open fun setPsychoacousticBass(
+        enable: Boolean,
+        sampleRate: Double,
+        cutoffHz: Double,
+        intensity: Double,
+        harmonicOrder: Int,
+        originalLevel: Double
+    ): Boolean = false
+
+    // Three-band stereo imager. widths: 0..2 per band, crossovers in Hz.
+    open fun setStereoImager(
+        enable: Boolean,
+        sampleRate: Double,
+        lowWidth: Double,
+        midWidth: Double,
+        highWidth: Double,
+        lowCrossoverHz: Double,
+        highCrossoverHz: Double
+    ): Boolean = false
+
+    // Differential surround: delayed, filtered side signal out of phase.
+    // delayMs: 1..20, wetDryMix: 0..1, lpCutoffHz: 0 (off) or 20..20000.
+    open fun setDiffSurround(
+        enable: Boolean,
+        sampleRate: Double,
+        delayMs: Double,
+        reverse: Boolean,
+        wetDryMix: Double,
+        lpCutoffHz: Double
     ): Boolean = false
 
     // AGC: slow envelope follower driving an even slower gain glide.

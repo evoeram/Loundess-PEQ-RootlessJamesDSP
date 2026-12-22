@@ -610,6 +610,61 @@ class JamesDspRemoteEngine(
         return configResult && enableResult
     }
 
+    override fun setPsychoacousticBass(
+        enable: Boolean,
+        sampleRate: Double,
+        cutoffHz: Double,
+        intensity: Double,
+        harmonicOrder: Int,
+        originalLevel: Double
+    ): Boolean {
+        // 4 floats: cutoffHz, intensity, harmonicOrder, originalLevel
+        val data = floatArrayOf(
+            cutoffHz.toFloat(), intensity.toFloat(),
+            harmonicOrder.toFloat(), originalLevel.toFloat()
+        )
+        val configResult = effect.setParameterFloatArray(1316, data) == AudioEffect.SUCCESS
+        val enableResult = effect.setParameter(1230, enable.toShort()) == AudioEffect.SUCCESS
+        return configResult && enableResult
+    }
+
+    override fun setStereoImager(
+        enable: Boolean,
+        sampleRate: Double,
+        lowWidth: Double,
+        midWidth: Double,
+        highWidth: Double,
+        lowCrossoverHz: Double,
+        highCrossoverHz: Double
+    ): Boolean {
+        // 5 floats: lowWidth, midWidth, highWidth, lowXover, highXover
+        val data = floatArrayOf(
+            lowWidth.toFloat(), midWidth.toFloat(), highWidth.toFloat(),
+            lowCrossoverHz.toFloat(), highCrossoverHz.toFloat()
+        )
+        val configResult = effect.setParameterFloatArray(1317, data) == AudioEffect.SUCCESS
+        val enableResult = effect.setParameter(1231, enable.toShort()) == AudioEffect.SUCCESS
+        return configResult && enableResult
+    }
+
+    override fun setDiffSurround(
+        enable: Boolean,
+        sampleRate: Double,
+        delayMs: Double,
+        reverse: Boolean,
+        wetDryMix: Double,
+        lpCutoffHz: Double
+    ): Boolean {
+        // 4 floats: delayMs, reverse, wetDryMix, lpCutoffHz
+        val data = floatArrayOf(
+            delayMs.toFloat(), (if (reverse) 1f else 0f),
+            wetDryMix.toFloat(), lpCutoffHz.toFloat()
+        )
+        val configResult = effect.setParameterFloatArray(1318, data) == AudioEffect.SUCCESS
+        val enableResult = effect.setParameter(1232, enable.toShort()) == AudioEffect.SUCCESS
+        return configResult && enableResult
+    }
+
     override fun setViperAgc(
         enable: Boolean,
         sampleRate: Double,

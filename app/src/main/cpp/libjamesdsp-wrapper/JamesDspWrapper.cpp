@@ -121,6 +121,12 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_alloc(JNIEnv *e
     viper_clarity_init(self->viperClarity);
     self->fieldSurround = new field_surround_t();
     field_surround_init(self->fieldSurround);
+    self->psychoBass = new psychoacoustic_bass_t();
+    psychoacoustic_bass_init(self->psychoBass);
+    self->stereoImager = new stereo_imager_t();
+    stereo_imager_init(self->stereoImager);
+    self->diffSurround = new diff_surround_t();
+    diff_surround_init(self->diffSurround);
     self->viperAgc = new viper_agc_t();
     viper_agc_init(self->viperAgc);
     self->cure = new cure_t();
@@ -222,6 +228,16 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_free(JNIEnv *en
 
     delete wrapper->fieldSurround;
     wrapper->fieldSurround = nullptr;
+
+    diff_surround_free(wrapper->diffSurround);
+    delete wrapper->psychoBass;
+    wrapper->psychoBass = nullptr;
+
+    delete wrapper->stereoImager;
+    wrapper->stereoImager = nullptr;
+
+    delete wrapper->diffSurround;
+    wrapper->diffSurround = nullptr;
 
     delete wrapper->viperAgc;
     wrapper->viperAgc = nullptr;
@@ -326,26 +342,36 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setMonoDownmix(
     return true;
 }
 
-/* ViPER extras post-chain in the ViPER4Android relative order (FET comp ->
- * Cure -> Field Surround -> Clarity -> AGC), before loudness/LUFS. Each
- * stage bypasses itself when disabled. */
+/* ViPER extras post-chain in the ViPER4Android relative order (psycho bass ->
+ * FET comp -> Cure -> Field Surround -> DiffSurround -> Stereo Imager ->
+ * Clarity -> AGC), before loudness/LUFS. Each stage bypasses itself when
+ * disabled. */
 static bool extrasActive(const JamesDspWrapper* wrapper)
 {
-    return (wrapper->fetCompressor && wrapper->fetCompressor->enabled) ||
+    return (wrapper->psychoBass && wrapper->psychoBass->enabled) ||
+           (wrapper->fetCompressor && wrapper->fetCompressor->enabled) ||
            (wrapper->cure && wrapper->cure->enabled) ||
            (wrapper->fieldSurround && wrapper->fieldSurround->enabled) ||
+           (wrapper->diffSurround && wrapper->diffSurround->enabled) ||
+           (wrapper->stereoImager && wrapper->stereoImager->enabled) ||
            (wrapper->viperClarity && wrapper->viperClarity->enabled) ||
            (wrapper->viperAgc && wrapper->viperAgc->enabled);
 }
 
 static void extrasProcess(const JamesDspWrapper* wrapper, float* data, size_t frames)
 {
+    if (wrapper->psychoBass && wrapper->psychoBass->enabled)
+        psychoacoustic_bass_process_interleaved(wrapper->psychoBass, data, frames);
     if (wrapper->fetCompressor && wrapper->fetCompressor->enabled)
         fet_compressor_process_interleaved(wrapper->fetCompressor, data, frames);
     if (wrapper->cure && wrapper->cure->enabled)
         cure_process_interleaved(wrapper->cure, data, frames);
     if (wrapper->fieldSurround && wrapper->fieldSurround->enabled)
         field_surround_process_interleaved(wrapper->fieldSurround, data, frames);
+    if (wrapper->diffSurround && wrapper->diffSurround->enabled)
+        diff_surround_process_interleaved(wrapper->diffSurround, data, frames);
+    if (wrapper->stereoImager && wrapper->stereoImager->enabled)
+        stereo_imager_process_interleaved(wrapper->stereoImager, data, frames);
     if (wrapper->viperClarity && wrapper->viperClarity->enabled)
         viper_clarity_process_interleaved(wrapper->viperClarity, data, frames);
     if (wrapper->viperAgc && wrapper->viperAgc->enabled)
@@ -1638,6 +1664,62 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setFieldSurroun
 
     LOGD("JamesDspWrapper::setFieldSurround: strength=%.0f%%, mid=%.0f%%",
          strengthPct, midImagePct);
+    return true;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setPsychoacousticBass(JNIEnv *env, jobject obj,
+    jlong self, jboolean enable, jdouble sampleRate, jdouble cutoffHz,
+    jdouble intensity, jint harmonicOrder, jdouble originalLevel)
+{
+    DECLARE_WRAPPER_B
+    if (wrapper->psychoBass == nullptr)
+        return false;
+
+    psychoacoustic_bass_configure(wrapper->psychoBass, sampleRate, cutoffHz,
+                                  intensity, (int)harmonicOrder, originalLevel);
+    psychoacoustic_bass_set_enabled(wrapper->psychoBass, enable ? true : false);
+
+    LOGD("JamesDspWrapper::setPsychoacousticBass: cutoff=%.0f Hz, intensity=%.2f, order=%d, orig=%.2f, sr=%.0f",
+         cutoffHz, intensity, (int)harmonicOrder, originalLevel, sampleRate);
+    return true;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setStereoImager(JNIEnv *env, jobject obj,
+    jlong self, jboolean enable, jdouble sampleRate, jdouble lowWidth,
+    jdouble midWidth, jdouble highWidth, jdouble lowCrossoverHz,
+    jdouble highCrossoverHz)
+{
+    DECLARE_WRAPPER_B
+    if (wrapper->stereoImager == nullptr)
+        return false;
+
+    stereo_imager_configure(wrapper->stereoImager, sampleRate, lowWidth,
+                            midWidth, highWidth, lowCrossoverHz,
+                            highCrossoverHz);
+    stereo_imager_set_enabled(wrapper->stereoImager, enable ? true : false);
+
+    LOGD("JamesDspWrapper::setStereoImager: widths=%.2f/%.2f/%.2f, xover=%.0f/%.0f Hz, sr=%.0f",
+         lowWidth, midWidth, highWidth, lowCrossoverHz, highCrossoverHz, sampleRate);
+    return true;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setDiffSurround(JNIEnv *env, jobject obj,
+    jlong self, jboolean enable, jdouble sampleRate, jdouble delayMs,
+    jboolean reverse, jdouble wetDryMix, jdouble lpCutoffHz)
+{
+    DECLARE_WRAPPER_B
+    if (wrapper->diffSurround == nullptr)
+        return false;
+
+    diff_surround_configure(wrapper->diffSurround, sampleRate, delayMs,
+                            reverse ? 1 : 0, wetDryMix, lpCutoffHz);
+    diff_surround_set_enabled(wrapper->diffSurround, enable ? true : false);
+
+    LOGD("JamesDspWrapper::setDiffSurround: delay=%.1f ms, reverse=%d, mix=%.2f, lp=%.0f Hz, sr=%.0f",
+         delayMs, (int)(reverse ? 1 : 0), wetDryMix, lpCutoffHz, sampleRate);
     return true;
 }
 

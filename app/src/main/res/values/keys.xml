@@ -258,6 +258,22 @@
     <string name="key_fieldsurround_enable" translatable="false">fieldsurround_enable</string>
     <string name="key_fieldsurround_strength" translatable="false">fieldsurround_strength</string>
     <string name="key_fieldsurround_mid" translatable="false">fieldsurround_mid</string>
+    <string name="key_psycho_bass_enable" translatable="false">psycho_bass_enable</string>
+    <string name="key_psycho_bass_cutoff" translatable="false">psycho_bass_cutoff</string>
+    <string name="key_psycho_bass_intensity" translatable="false">psycho_bass_intensity</string>
+    <string name="key_psycho_bass_order" translatable="false">psycho_bass_order</string>
+    <string name="key_psycho_bass_original" translatable="false">psycho_bass_original</string>
+    <string name="key_stereo_imager_enable" translatable="false">stereo_imager_enable</string>
+    <string name="key_stereo_imager_low_width" translatable="false">stereo_imager_low_width</string>
+    <string name="key_stereo_imager_mid_width" translatable="false">stereo_imager_mid_width</string>
+    <string name="key_stereo_imager_high_width" translatable="false">stereo_imager_high_width</string>
+    <string name="key_stereo_imager_low_xover" translatable="false">stereo_imager_low_xover</string>
+    <string name="key_stereo_imager_high_xover" translatable="false">stereo_imager_high_xover</string>
+    <string name="key_diffsurround_enable" translatable="false">diffsurround_enable</string>
+    <string name="key_diffsurround_delay" translatable="false">diffsurround_delay</string>
+    <string name="key_diffsurround_reverse" translatable="false">diffsurround_reverse</string>
+    <string name="key_diffsurround_mix" translatable="false">diffsurround_mix</string>
+    <string name="key_diffsurround_lp" translatable="false">diffsurround_lp</string>
 
     <string name="key_agc_enable" translatable="false">agc_enable</string>
     <string name="key_agc_target" translatable="false">agc_target</string>

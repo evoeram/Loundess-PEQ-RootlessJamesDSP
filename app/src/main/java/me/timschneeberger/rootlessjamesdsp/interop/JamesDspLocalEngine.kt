@@ -614,6 +614,70 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
         return withNativeHandle { JamesDspWrapper.setFieldSurround(it, enable, strengthPct, midImagePct) } ?: false
     }
 
+    override fun setPsychoacousticBass(
+        enable: Boolean,
+        sampleRate: Double,
+        cutoffHz: Double,
+        intensity: Double,
+        harmonicOrder: Int,
+        originalLevel: Double
+    ): Boolean {
+        // Filter coefficients depend on the sample rate; re-applied when the
+        // rate becomes known.
+        if (enable && sampleRate <= 0.0) {
+            Timber.w("setPsychoacousticBass: skipping, sample rate not yet known ($sampleRate)")
+            return false
+        }
+        if (handle == 0L) return false
+        return withNativeHandle {
+            JamesDspWrapper.setPsychoacousticBass(
+                it, enable, sampleRate, cutoffHz, intensity, harmonicOrder, originalLevel
+            )
+        } ?: false
+    }
+
+    override fun setStereoImager(
+        enable: Boolean,
+        sampleRate: Double,
+        lowWidth: Double,
+        midWidth: Double,
+        highWidth: Double,
+        lowCrossoverHz: Double,
+        highCrossoverHz: Double
+    ): Boolean {
+        if (enable && sampleRate <= 0.0) {
+            Timber.w("setStereoImager: skipping, sample rate not yet known ($sampleRate)")
+            return false
+        }
+        if (handle == 0L) return false
+        return withNativeHandle {
+            JamesDspWrapper.setStereoImager(
+                it, enable, sampleRate, lowWidth, midWidth, highWidth,
+                lowCrossoverHz, highCrossoverHz
+            )
+        } ?: false
+    }
+
+    override fun setDiffSurround(
+        enable: Boolean,
+        sampleRate: Double,
+        delayMs: Double,
+        reverse: Boolean,
+        wetDryMix: Double,
+        lpCutoffHz: Double
+    ): Boolean {
+        if (enable && sampleRate <= 0.0) {
+            Timber.w("setDiffSurround: skipping, sample rate not yet known ($sampleRate)")
+            return false
+        }
+        if (handle == 0L) return false
+        return withNativeHandle {
+            JamesDspWrapper.setDiffSurround(
+                it, enable, sampleRate, delayMs, reverse, wetDryMix, lpCutoffHz
+            )
+        } ?: false
+    }
+
     override fun setViperAgc(
         enable: Boolean,
         sampleRate: Double,

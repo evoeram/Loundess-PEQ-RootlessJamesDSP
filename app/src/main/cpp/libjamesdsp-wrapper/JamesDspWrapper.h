@@ -9,6 +9,9 @@
 #include <Effects/fet_compressor.h>
 #include <Effects/viper_clarity.h>
 #include <Effects/field_surround.h>
+#include <Effects/psychoacoustic_bass.h>
+#include <Effects/stereo_imager.h>
+#include <Effects/diff_surround.h>
 #include <Effects/viper_agc.h>
 #include <Effects/cure.h>
 #include <Effects/tape.h>
@@ -33,6 +36,9 @@ typedef struct
     fet_compressor_t* fetCompressor;
     viper_clarity_t* viperClarity;
     field_surround_t* fieldSurround;
+    psychoacoustic_bass_t* psychoBass;
+    stereo_imager_t* stereoImager;
+    diff_surround_t* diffSurround;
     viper_agc_t* viperAgc;
     cure_t* cure;
     tape_t* tape;

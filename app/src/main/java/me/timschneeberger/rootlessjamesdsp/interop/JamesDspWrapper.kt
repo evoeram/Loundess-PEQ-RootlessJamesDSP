@@ -171,6 +171,40 @@ object JamesDspWrapper {
         midImagePct: Double
     ): Boolean
 
+    // Psychoacoustic bass: low band + regenerated harmonics for small speakers.
+    external fun setPsychoacousticBass(
+        self: JamesDspHandle,
+        enable: Boolean,
+        sampleRate: Double,
+        cutoffHz: Double,
+        intensity: Double,
+        harmonicOrder: Int,
+        originalLevel: Double
+    ): Boolean
+
+    // Three-band stereo imager (LR4 crossovers, per-band side width).
+    external fun setStereoImager(
+        self: JamesDspHandle,
+        enable: Boolean,
+        sampleRate: Double,
+        lowWidth: Double,
+        midWidth: Double,
+        highWidth: Double,
+        lowCrossoverHz: Double,
+        highCrossoverHz: Double
+    ): Boolean
+
+    // Differential surround: delayed, filtered side signal out of phase.
+    external fun setDiffSurround(
+        self: JamesDspHandle,
+        enable: Boolean,
+        sampleRate: Double,
+        delayMs: Double,
+        reverse: Boolean,
+        wetDryMix: Double,
+        lpCutoffHz: Double
+    ): Boolean
+
     // AGC (slow envelope follower driving an even slower gain glide).
     external fun setViperAgc(
         self: JamesDspHandle,

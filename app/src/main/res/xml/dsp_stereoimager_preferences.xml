@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
+        android:disableDependentsState="false"
+        android:key="@string/key_stereo_imager_enable"
+        android:title="@string/stereo_imager_enable"
+        android:summary="@string/stereo_imager_summary"
+        android:icon="@drawable/ic_twotone_nodes_24dp"
+        app:iconSpaceReserved="false">
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_stereo_imager_low_width"
+            android:title="@string/stereo_imager_low_width"
+            android:defaultValue="100"
+            app:minValue="0"
+            app:maxValue="200"
+            app:seekBarIncrement="5"
+            app:unit="%"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_stereo_imager_mid_width"
+            android:title="@string/stereo_imager_mid_width"
+            android:defaultValue="100"
+            app:minValue="0"
+            app:maxValue="200"
+            app:seekBarIncrement="5"
+            app:unit="%"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_stereo_imager_high_width"
+            android:title="@string/stereo_imager_high_width"
+            android:defaultValue="100"
+            app:minValue="0"
+            app:maxValue="200"
+            app:seekBarIncrement="5"
+            app:unit="%"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_stereo_imager_low_xover"
+            android:title="@string/stereo_imager_low_xover"
+            android:defaultValue="200"
+            app:minValue="80"
+            app:maxValue="400"
+            app:seekBarIncrement="10"
+            app:unit=" Hz"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_stereo_imager_high_xover"
+            android:title="@string/stereo_imager_high_xover"
+            android:defaultValue="4000"
+            app:minValue="2000"
+            app:maxValue="8000"
+            app:seekBarIncrement="100"
+            app:unit=" Hz"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+    </me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup>
+
+</PreferenceScreen>

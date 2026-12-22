@@ -302,6 +302,21 @@ class DspStressBenchmark {
             JamesDspWrapper.setMonoDownmix(self, true, -40f)
         }
 
+        // --- New extras (wave L1): psychoacoustic bass, stereo imager,
+        // differential surround
+        results["24a_psycho_bass"] = timeStage("24a_psycho_bass_max") { self ->
+            JamesDspWrapper.setPsychoacousticBass(self, true, FS.toDouble(),
+                150.0, 1.0, 5, 1.0)
+        }
+        results["24b_imager"] = timeStage("24b_stereo_imager_max") { self ->
+            JamesDspWrapper.setStereoImager(self, true, FS.toDouble(),
+                2.0, 0.0, 2.0, 80.0, 8000.0)
+        }
+        results["24c_diffsurround"] = timeStage("24c_diff_surround_max") { self ->
+            JamesDspWrapper.setDiffSurround(self, true, FS.toDouble(),
+                20.0, true, 1.0, 20000.0)
+        }
+
         // --- Liveprog sweep: one slot in the engine, so measure candidates
         // separately; these are the heaviest scripts shipped in assets.
         val eelCandidates = listOf(
@@ -347,6 +362,9 @@ class DspStressBenchmark {
                 JamesDspWrapper.setFetCompressor(self, true, FS.toDouble(), -20.0, 4.0, 5.0, 120.0, 3.0) &&
                 JamesDspWrapper.setViperClarity(self, true, FS.toDouble(), 1, 14.0) &&
                 JamesDspWrapper.setFieldSurround(self, true, 100.0, 100.0) &&
+                JamesDspWrapper.setPsychoacousticBass(self, true, FS.toDouble(), 150.0, 1.0, 5, 1.0) &&
+                JamesDspWrapper.setStereoImager(self, true, FS.toDouble(), 2.0, 0.0, 2.0, 80.0, 8000.0) &&
+                JamesDspWrapper.setDiffSurround(self, true, FS.toDouble(), 20.0, true, 1.0, 20000.0) &&
                 JamesDspWrapper.setViperAgc(self, true, FS.toDouble(), 60.0, 12.0) &&
                 JamesDspWrapper.setCure(self, true, FS.toDouble(), 2) &&
                 JamesDspWrapper.setTape(self, true, FS.toDouble(), 4.0, 3.0, 80.0, 30.0, 6.0, 100.0) &&

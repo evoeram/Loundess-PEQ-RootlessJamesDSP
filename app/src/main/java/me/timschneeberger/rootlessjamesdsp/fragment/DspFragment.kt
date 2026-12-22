@@ -63,6 +63,9 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         Triple(R.id.card_fetcomp, Constants.PREF_FETCOMP, R.string.key_fetcomp_enable),
         Triple(R.id.card_clarity, Constants.PREF_CLARITY, R.string.key_clarity_enable),
         Triple(R.id.card_fieldsurround, Constants.PREF_FIELDSURROUND, R.string.key_fieldsurround_enable),
+        Triple(R.id.card_psychoacousticbass, Constants.PREF_PSYCHOACOUSTIC_BASS, R.string.key_psycho_bass_enable),
+        Triple(R.id.card_stereoimager, Constants.PREF_STEREO_IMAGER, R.string.key_stereo_imager_enable),
+        Triple(R.id.card_diffsurround, Constants.PREF_DIFFSURROUND, R.string.key_diffsurround_enable),
         Triple(R.id.card_agc, Constants.PREF_AGC, R.string.key_agc_enable),
         Triple(R.id.card_cure, Constants.PREF_CURE, R.string.key_cure_enable),
         Triple(R.id.card_tape, Constants.PREF_TAPE, R.string.key_tape_enable),
@@ -220,6 +223,18 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             .replace(
                 R.id.card_fieldsurround, PreferenceGroupFragment.newInstance(Constants.PREF_FIELDSURROUND,
                     R.xml.dsp_fieldsurround_preferences
+                ))
+            .replace(
+                R.id.card_psychoacousticbass, PreferenceGroupFragment.newInstance(Constants.PREF_PSYCHOACOUSTIC_BASS,
+                    R.xml.dsp_psychoacousticbass_preferences
+                ))
+            .replace(
+                R.id.card_stereoimager, PreferenceGroupFragment.newInstance(Constants.PREF_STEREO_IMAGER,
+                    R.xml.dsp_stereoimager_preferences
+                ))
+            .replace(
+                R.id.card_diffsurround, PreferenceGroupFragment.newInstance(Constants.PREF_DIFFSURROUND,
+                    R.xml.dsp_diffsurround_preferences
                 ))
             .replace(
                 R.id.card_agc, PreferenceGroupFragment.newInstance(Constants.PREF_AGC,

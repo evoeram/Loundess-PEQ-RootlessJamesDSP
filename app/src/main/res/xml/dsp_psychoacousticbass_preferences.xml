@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
+        android:disableDependentsState="false"
+        android:key="@string/key_psycho_bass_enable"
+        android:title="@string/psycho_bass_enable"
+        android:summary="@string/psycho_bass_summary"
+        android:icon="@drawable/ic_baseline_sine_wave_24dp"
+        app:iconSpaceReserved="false">
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_psycho_bass_cutoff"
+            android:title="@string/psycho_bass_cutoff"
+            android:defaultValue="80"
+            app:minValue="60"
+            app:maxValue="150"
+            app:seekBarIncrement="1"
+            app:unit=" Hz"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_psycho_bass_intensity"
+            android:title="@string/psycho_bass_intensity"
+            android:defaultValue="50"
+            app:minValue="0"
+            app:maxValue="100"
+            app:seekBarIncrement="1"
+            app:unit="%"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+        <ListPreference
+            android:key="@string/key_psycho_bass_order"
+            android:title="@string/psycho_bass_order"
+            android:defaultValue="3"
+            android:entries="@array/psycho_bass_orders"
+            android:entryValues="@array/psycho_bass_orders_values"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_psycho_bass_original"
+            android:title="@string/psycho_bass_original"
+            android:defaultValue="100"
+            app:minValue="0"
+            app:maxValue="100"
+            app:seekBarIncrement="1"
+            app:unit="%"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+    </me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup>
+
+</PreferenceScreen>
