@@ -295,6 +295,10 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             val voiceIsolationVoiceReduction = cache.get(R.string.key_voice_isolation_voice_reduction, 0f).toDouble()
             val voiceIsolationBoost = cache.get(R.string.key_voice_isolation_boost, 0f).toDouble()
             val voiceIsolationAuto = cache.get(R.string.key_voice_isolation_auto, false)
+            // Must be read in this phase: a value change is what marks the
+            // namespace as needing a commit below; reading it inside the
+            // handler would silently drop a mode-only switch
+            val voiceIsolationChannelMode = cache.get(R.string.key_voice_isolation_channel_mode, IsolationChannelMode.AUTO.key)
 
             cache.select(Constants.PREF_BINAURAL)
             val binEnabled = cache.get(R.string.key_binaural_enable, false)
@@ -542,7 +546,7 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                             voiceIsolationEnabled, sampleRate.toDouble(),
                             voiceIsolationReduction, voiceIsolationVoiceReduction,
                             voiceIsolationBoost, voiceIsolationAuto, voiceIsolationModel,
-                            cache.get(R.string.key_voice_isolation_channel_mode, IsolationChannelMode.AUTO.key)
+                            voiceIsolationChannelMode
                         )
                     }
                     Constants.PREF_CONVOLVER -> {
