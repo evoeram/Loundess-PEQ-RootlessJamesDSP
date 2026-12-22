@@ -160,6 +160,32 @@ Copyright (c) alienware377 and contributors
 This port remains under the GNU General Public License v3.0, like the rest of
 this repository.
 
+Engine and service performance ports
+------------------------------------
+Files (selection):
+  app/src/main/cpp/libjamesdsp/            (submodule, branch port/engine-wave2)
+  app/src/main/java/me/timschneeberger/rootlessjamesdsp/interop/SyncCoalescer.kt
+  app/src/main/java/me/timschneeberger/rootlessjamesdsp/interop/PreferenceCache.kt
+  app/src/main/java/me/timschneeberger/rootlessjamesdsp/service/IdleGate.kt
+  app/src/main/java/me/timschneeberger/rootlessjamesdsp/voiceisolation/OnnxSessionPool.kt
+  app/src/main/cpp/libjdspimptoolbox/main/JdspImpResToolbox.c
+
+Performance and robustness work ported from RootlessViPER4Android,
+https://github.com/alienware377/RootlessViPER4Android (Copyright (c)
+alienware377 and contributors), GNU General Public License v3.0: the merged
+settings syncs (81aecc9c), the per-card preference cache (7ae9717a), the idle
+condition wait (69a6f88f), the shared ONNX Runtime sessions (62d44bd7) and
+pinned GTCRN outputs (cb62361e), the lock-free dispatch of disabled effects
+(eb2d7560), the section batching in DDC and the IIR EQ (14fab736, e857fa48),
+the register-resident stereo dot product in the polyphase resampler
+(cd8331b9), the benchmark-free convolver repartitioning (bdba4aac, 2bdeec1e),
+the impulse-response loader leak fixes (aa1b8340), and the main-thread
+relief in the EQ editors, blocklist screen, routing observer and quit path
+(11932fd8, 8db9e9ac, d9f57959, 8298106b).
+
+Each port remains under the GNU General Public License v3.0, like the rest of
+this repository.
+
 LUFS normalizer
 ---------------
 Files:
