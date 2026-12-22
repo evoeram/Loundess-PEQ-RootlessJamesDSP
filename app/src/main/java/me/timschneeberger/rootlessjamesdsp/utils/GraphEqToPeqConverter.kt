@@ -450,9 +450,12 @@ object GraphEqToPeqConverter {
         // 1. Интерполяция целевой АЧХ
         val (freqs, target) = interpolateTarget(geqNodes)
 
-        // Preamp: компенсация пика (чтобы не было клиппинга)
+        // Preamp: компенсация пика (чтобы не было клиппинга).
+        // Округление вниз до десятой: экран PEQ показывает preamp с шагом 0.1,
+        // и -5.95, показанный как -5.9, вернул бы кривую на 0.05 dB выше 0 dB
+        // (port 05ab435e).
         val maxTarget = target.maxOrNull() ?: 0.0
-        val preampDb = if (maxTarget > 0.0) -maxTarget else 0.0
+        val preampDb = if (maxTarget > 0.0) floor(-maxTarget * 10.0) / 10.0 else 0.0
 
         // Сдвиг целевой кривой на preamp (т.к. preamp понижает весь сигнал)
         val targetShifted = DoubleArray(target.size) { target[it] + preampDb }

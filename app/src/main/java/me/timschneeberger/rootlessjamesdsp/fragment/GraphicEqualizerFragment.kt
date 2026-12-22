@@ -34,6 +34,7 @@ import me.timschneeberger.rootlessjamesdsp.model.GraphicEqNodeList
 import me.timschneeberger.rootlessjamesdsp.model.ParametricEqBand
 import me.timschneeberger.rootlessjamesdsp.model.ParametricEqBandList
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.GraphicEqFile
 import me.timschneeberger.rootlessjamesdsp.utils.GraphEqToPeqConverter
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
@@ -81,16 +82,30 @@ class GraphicEqualizerFragment : Fragment() {
     private val importFileLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri ?: return@registerForActivityResult
-            try {
-                val text = requireContext().contentResolver.openInputStream(uri)
-                    ?.bufferedReader()?.use { it.readText() } ?: return@registerForActivityResult
-                adapter.nodes.deserialize(text)
-                updateViewState()
-                save()
-                requireContext().toast(getString(R.string.geq_import_success, adapter.nodes.size))
+            val ctx = requireContext()
+            val text = try {
+                val stream = ctx.contentResolver.openInputStream(uri)
+                    ?: throw java.io.FileNotFoundException(uri.toString())
+                stream.use { GraphicEqFile.read(it) }
             } catch (e: Exception) {
-                Timber.e(e, "Failed to import GraphicEQ file")
-                requireContext().toast(R.string.geq_import_error)
+                Timber.e(e, "Failed to read GraphicEQ file")
+                ctx.toast(R.string.geq_import_error_read)
+                return@registerForActivityResult
+            }
+            if (text == null) {
+                ctx.toast(R.string.geq_import_error_too_large)
+                return@registerForActivityResult
+            }
+
+            when (val parsed = GraphicEqFile.parse(text)) {
+                is GraphicEqFile.Parsed.Ok -> {
+                    adapter.nodes.clear()
+                    adapter.nodes.addAll(parsed.nodes)
+                    updateViewState()
+                    save()
+                    ctx.toast(getString(R.string.geq_import_success, parsed.nodes.size))
+                }
+                is GraphicEqFile.Parsed.Error -> ctx.toast(importError(parsed))
             }
         }
 
@@ -99,16 +114,25 @@ class GraphicEqualizerFragment : Fragment() {
         registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
             uri ?: return@registerForActivityResult
             try {
-                val text = adapter.nodes.serialize()
                 requireContext().contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
-                    it.write(text)
+                    it.write(GraphicEqFile.format(adapter.nodes))
                 }
                 requireContext().toast(R.string.geq_export_success)
             } catch (e: Exception) {
                 Timber.e(e, "Failed to export GraphicEQ file")
-                requireContext().toast("Export failed: ${e.message}")
+                requireContext().toast(getString(R.string.geq_export_error, e.message ?: e.javaClass.simpleName))
             }
         }
+
+    private fun importError(error: GraphicEqFile.Parsed.Error): String = when (error.reason) {
+        GraphicEqFile.Reason.TOO_LARGE -> getString(R.string.geq_import_error_too_large)
+        GraphicEqFile.Reason.NO_GRAPHIC_EQ_LINE -> getString(R.string.geq_import_error_no_curve)
+        GraphicEqFile.Reason.NO_NODES -> getString(R.string.geq_import_error_no_nodes)
+        GraphicEqFile.Reason.TOO_MANY_NODES ->
+            getString(R.string.geq_import_error_too_many_nodes, error.entry.orEmpty(), GraphicEqFile.MAX_NODES)
+        GraphicEqFile.Reason.BAD_ENTRY -> getString(R.string.geq_import_error_bad_entry, error.entry.orEmpty())
+        GraphicEqFile.Reason.OUT_OF_RANGE -> getString(R.string.geq_import_error_out_of_range, error.entry.orEmpty())
+    }
 
     private val broadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
