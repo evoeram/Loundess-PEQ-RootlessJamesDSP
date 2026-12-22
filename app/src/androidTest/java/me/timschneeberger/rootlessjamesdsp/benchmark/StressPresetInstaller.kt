@@ -53,7 +53,7 @@ class StressPresetInstaller {
         edit(ns) { it.putBoolean(k(key), value) }
 
     private fun float(ns: String, key: Int, value: Float) =
-        edit(ns) { it.putFloat(k(key), value) }
+        edit(ns) { it.remove(k(key)).putFloat(k(key), value) }
 
     private fun string(ns: String, key: Int, value: String) =
         edit(ns) { it.putString(k(key), value) }
@@ -151,7 +151,9 @@ class StressPresetInstaller {
 
         boolean(Constants.PREF_COMPANDER, R.string.key_compander_enable, true)
         float(Constants.PREF_COMPANDER, R.string.key_compander_timeconstant, 0.22f)
-        string(Constants.PREF_COMPANDER, R.string.key_compander_granularity, "2")
+        // The engine reads the granularity as a Float (then toInt()), so it
+        // must be stored as one; a string here crashes every sync.
+        float(Constants.PREF_COMPANDER, R.string.key_compander_granularity, 2f)
         string(Constants.PREF_COMPANDER, R.string.key_compander_tftransforms, "1")
         string(Constants.PREF_COMPANDER, R.string.key_compander_response,
             "95.0;200.0;400.0;800.0;1600.0;3400.0;7500.0;0;0;0;0;0;0;0")
