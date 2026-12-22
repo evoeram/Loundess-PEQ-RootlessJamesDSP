@@ -973,17 +973,17 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         val runGeneration = captureGeneration.incrementAndGet()
         val captureThread = Thread {
             try {
-                // Privileged capture does all DSP and two enhancer inferences on this thread.
-                // Its 20 ms budget requires real-time scheduling even in Standard mode; setting
-                // the priority in startRecording() would only affect the main thread instead.
-                if (loopbackCapture) {
-                    try {
-                        android.os.Process.setThreadPriority(
-                            android.os.Process.THREAD_PRIORITY_URGENT_AUDIO,
-                        )
-                    } catch (ex: Exception) {
-                        Timber.w("Failed to set loopback URGENT_AUDIO priority: ${ex.message}")
-                    }
+                // This thread does all DSP plus the enhancer inferences; on a 20 ms
+                // budget it must not compete with UI/GC threads at default nice 0
+                // (observed: ~2.4k nonvoluntary context switches while playing).
+                // Unconditional, matching the voice-isolation worker; setting the
+                // priority in startRecording() would only affect the main thread.
+                try {
+                    android.os.Process.setThreadPriority(
+                        android.os.Process.THREAD_PRIORITY_URGENT_AUDIO,
+                    )
+                } catch (ex: Exception) {
+                    Timber.w("Failed to set capture URGENT_AUDIO priority: ${ex.message}")
                 }
                 // Rebuilding the processing pipeline must not overwrite the current
                 // session-aware notification with a false "idle" state.

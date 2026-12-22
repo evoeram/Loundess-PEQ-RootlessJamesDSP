@@ -37,6 +37,12 @@ internal object OnnxSessionPool {
                     setIntraOpNumThreads(intraOpThreads)
                     setInterOpNumThreads(1)
                     setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                    // ORT intra-op threads spin-wait between runs by default,
+                    // burning a whole core per pool thread while the enhancer
+                    // idles between hops (observed: one thread pinned at ~75%
+                    // CPU on an otherwise idle device). Wake-up latency from a
+                    // parked thread is microseconds against a 10 ms hop budget.
+                    addConfigEntry("session.intra_op.allow_spinning", "0")
                 }
                 Entry(key, options.use { environment.createSession(model, it) })
             }

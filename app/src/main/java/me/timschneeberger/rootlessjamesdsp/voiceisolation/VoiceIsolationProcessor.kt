@@ -181,19 +181,20 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
 
         private var scratch: FloatArray = FloatArray(0)
 
-        // The two channels are independent chains sharing nothing but the interleaved buffer, so one
-        // of them runs on a worker while the caller does the other. Sequential stereo costs two
-        // inferences per hop and pushed the 48 kHz models to ~1.6x their real-time budget.
+        // The two channels are independent chains sharing nothing but the interleaved buffer, so
+        // each of them runs on its own worker while the caller keeps servicing the DSP chain.
+        // Sequential stereo costs two inferences per hop on the audio thread and pushed the
+        // 48 kHz models to ~1.6x their real-time budget.
         //
         // The handshake is a lock + epoch, not ExecutorService.submit() (OPT-03): a per-block
         // FutureTask is a steady allocation source on the audio thread, and every GC then risks a
         // "Waiting for a blocking GC" pause mid-block — audible as a micro-stutter whenever any
         // other thread (UI in particular) allocates. This path performs no per-block allocations;
-        // the worker wakes only when a block arrives.
+        // the workers wake only when a block arrives.
         private val workerLock = Object()
         private var blockSeq = 0L
-        private var doneSeq = 0L
-        private var workerFailure: Exception? = null
+        private val doneSeq = LongArray(channels.size)
+        private val workerFailure = arrayOfNulls<Exception>(channels.size)
 
         @Volatile
         private var workerClosed = false
@@ -203,7 +204,7 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
         private var taskOffset = 0
         private var taskSettings: VoiceIsolationSettings? = null
 
-        private val worker: Thread = Thread {
+        private fun startWorker(channel: Int): Thread = Thread {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
             var lastSeq = 0L
             while (true) {
@@ -228,22 +229,24 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
                 }
                 if (buffer == null) break
                 try {
-                    channels[0].process(buffer, 0, frames, offset, settings!!)
+                    channels[channel].process(buffer, channel, frames, offset, settings!!)
                 } catch (e: Exception) {
                     // Проваливаем ошибку в caller через workerFailure; doneSeq всё равно
                     // выставляем, чтобы ожидающий блок проснулся и не завис
-                    synchronized(workerLock) { workerFailure = e }
+                    synchronized(workerLock) { workerFailure[channel] = e }
                 }
                 synchronized(workerLock) {
-                    doneSeq = lastSeq
+                    doneSeq[channel] = lastSeq
                     workerLock.notifyAll()
                 }
             }
         }.apply {
             isDaemon = true
-            name = "voice-isolation-channel"
+            name = "voice-isolation-channel-$channel"
             start()
         }
+
+        private val workers = channels.indices.map { startWorker(it) }
 
         fun scratch(size: Int): FloatArray {
             if (scratch.size < size) scratch = FloatArray(size)
@@ -261,19 +264,12 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
                 mySeq = ++blockSeq
                 lock.notifyAll()
             }
-            // Канал 1 обрабатываем на caller-потоке параллельно с worker, который берёт канал 0;
-            // последовательное исполнение удвоило бы стоимость блока и превысило бы бюджет.
-            var failure: Exception? = null
-            try {
-                channels[1].process(buffer, 1, frames, offset, settings)
-            } catch (e: Exception) {
-                failure = e
-            }
+            // Оба канала уходят на воркеры параллельно друг другу; caller-поток
+            // тем временем продолжает тянуть DSP-цепочку и чтение аудио.
             var interrupted = false
+            var failure: Exception? = null
             synchronized(lock) {
-                // Даже при собственном сбое канала 1 дожидаемся worker: иначе следующий блок
-                // перезапишет поля задачи, пока worker ещё внутри нативного инференса
-                while (workerFailure == null && doneSeq < mySeq && !workerClosed) {
+                while (!workerClosed && doneSeq.any { it < mySeq }) {
                     try {
                         lock.wait()
                     } catch (e: InterruptedException) {
@@ -284,13 +280,13 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
                         break
                     }
                 }
-                if (failure == null) failure = workerFailure
-                workerFailure = null
+                if (!interrupted) failure = workerFailure.firstOrNull { it != null }
+                for (index in workerFailure.indices) workerFailure[index] = null
                 taskBuffer = null
                 taskSettings = null
             }
             when {
-                failure != null -> throw failure
+                failure != null -> throw failure!!
                 interrupted -> return
             }
             var index = offset
@@ -311,15 +307,17 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
         }
 
         override fun close() {
-            // BUG-02: снимаем флаг и будим поток из wait(); join с тем же таймаутом,
+            // BUG-02: снимаем флаг и будим потоки из wait(); join с тем же таймаутом,
             // что раньше был у awaitTermination()
             synchronized(workerLock) {
                 workerClosed = true
                 workerLock.notifyAll()
             }
-            worker.join(200)
-            if (worker.isAlive) {
-                worker.interrupt()
+            workers.forEach { worker ->
+                worker.join(200)
+                if (worker.isAlive) {
+                    worker.interrupt()
+                }
             }
             channels.forEach { it.close() }
         }
