@@ -51,7 +51,7 @@ class ExpanderSurface @JvmOverloads constructor(
     private var mPlotWidth = 0f
     private var mPlotHeight = 0f
 
-    private val numBars = 10
+    private val numBars = if (isSubHarmonic) 4 else 10
     private val mGains = FloatArray(numBars) { 0f }
     private var mCrossoverHz = 2000f
     private var mMixPercent = 50f
@@ -76,8 +76,10 @@ class ExpanderSurface @JvmOverloads constructor(
         mAccentColor = getColor(android.R.attr.colorAccent)
 
         if (isSubHarmonic) {
-            barLabels = arrayOf("B1", "B2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "THD")
-            barSubLabels = arrayOf("25-55", "55-120", "tex", "tex", "tex", "tex", "tex", "tex", "tex", "Total")
+            // Only the three musically meaningful sub-octaves (f/2..f/4);
+            // deeper divisions fall below audibility for typical bass.
+            barLabels = arrayOf("f/2", "f/3", "f/4", "THD")
+            barSubLabels = arrayOf("octave", "3rd", "4th", "Total")
         } else {
             barLabels = arrayOf("H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10", "THD")
             barSubLabels = arrayOf("2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th", "Total")
@@ -164,17 +166,17 @@ class ExpanderSurface @JvmOverloads constructor(
     }
 
     fun setGains(gains: FloatArray, crossoverHz: Float, mixPercent: Float, enabled: Boolean) {
-        for (i in 0 until minOf(9, gains.size)) {
+        for (i in 0 until minOf(numBars - 1, gains.size)) {
             mGains[i] = gains[i]
         }
         // Compute THD (Total Harmonic Distortion) as RMS sum of all harmonic gains.
         // Standard formula: THD = sqrt(sum(h_i^2)) — expressed in %.
         // Can exceed 100% when multiple harmonics are active simultaneously.
         var sumSquares = 0.0
-        for (i in 0 until 9) {
+        for (i in 0 until numBars - 1) {
             sumSquares += mGains[i].toDouble() * mGains[i].toDouble()
         }
-        mGains[9] = kotlin.math.sqrt(sumSquares).toFloat()
+        mGains[numBars - 1] = kotlin.math.sqrt(sumSquares).toFloat()
 
         // Auto-scale Y-axis: shrink to max value when THD < 100%, expand when > 100%
         val maxVal = (0 until numBars).maxOf { mGains[it] }
@@ -240,8 +242,8 @@ class ExpanderSurface @JvmOverloads constructor(
             val barTop = zeroY - barHeight
             val barRight = barCenterX + barWidth / 2f
 
-            // THD bar (index 9) uses a distinct color
-            val isThdBar = (i == 9)
+            // THD bar (last index) uses a distinct color
+            val isThdBar = (i == numBars - 1)
             val barColor = if (isThdBar) {
                 if (mIsDarkMode) Color.argb(255, 255, 180, 60) else Color.argb(255, 200, 120, 0)
             } else {
@@ -299,7 +301,7 @@ class ExpanderSurface @JvmOverloads constructor(
         } else {
             "${mCrossoverHz.roundToInt()} Hz"
         }
-        val thdText = "THD: ${"%.1f".format(mGains[9])}%"
+        val thdText = "THD: ${"%.1f".format(mGains[numBars - 1])}%"
         val infoText = "$title  ·  Xover: $crossoverText  ·  Mix: ${mMixPercent.roundToInt()}%  ·  $thdText"
         canvas.drawText(infoText, mPlotLeft, mPlotTop - 4f * mDensity + mInfoPaint.textSize, mInfoPaint)
     }

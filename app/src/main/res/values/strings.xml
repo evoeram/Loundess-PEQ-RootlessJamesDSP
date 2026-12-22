@@ -559,16 +559,9 @@
     <!-- Sub-Harmonic Expander -->
     <string name="subharmonic_expander_enable">Sub-Harmonic Expander</string>
     <string name="subharmonic_expander_enable_summary">Band-divider sub-octave synthesiser (dbx/bx_subsynth style): generates sub-bass one octave below the fundamental</string>
-    <string name="subharmonic_expander_gain_1">Sub-band 1 level (25–55 Hz → 12.5–27.5 Hz)</string>
-    <string name="subharmonic_expander_gain_2">Sub-band 2 level (55–120 Hz → 27.5–60 Hz)</string>
-    <string name="subharmonic_expander_gain_3">Sub-harmonic texture 3</string>
-    <string name="subharmonic_expander_gain_4">Sub-harmonic texture 4</string>
-    <string name="subharmonic_expander_gain_5">Sub-harmonic texture 5</string>
-    <string name="subharmonic_expander_gain_6">Sub-harmonic texture 6</string>
-    <string name="subharmonic_expander_gain_7">Sub-harmonic texture 7</string>
-    <string name="subharmonic_expander_gain_8">Sub-harmonic texture 8</string>
-    <string name="subharmonic_expander_gain_9">Sub-harmonic texture 9</string>
-    <string name="subharmonic_expander_gain_10">Sub-harmonic texture 10</string>
+    <string name="subharmonic_expander_gain_1">Sub-octave f/2 (40–120 Hz → 20–60 Hz)</string>
+    <string name="subharmonic_expander_gain_2">Sub-harmonic f/3 (13–40 Hz)</string>
+    <string name="subharmonic_expander_gain_3">Sub-harmonic f/4 (10–30 Hz)</string>
     <string name="subharmonic_expander_crossover">Crossover frequency</string>
     <string name="subharmonic_expander_mix">Output level</string>
     <string name="subharmonic_expander_thd">Total harmonic distortion (THD)</string>

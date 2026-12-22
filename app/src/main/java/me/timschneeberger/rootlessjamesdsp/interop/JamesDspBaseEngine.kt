@@ -242,17 +242,17 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             val harmExpCrossover = cache.get(R.string.key_harmonic_expander_crossover, 2000f)
             val harmExpMix = cache.get(R.string.key_harmonic_expander_mix, 50f)
 
-            // Sub-Harmonic Expander
+            // Sub-Harmonic Expander. Only f/2..f/4 are exposed in the UI;
+            // deeper sub-harmonics (f/5..f/10) are subsonic for typical bass
+            // and are forced to zero so stale prefs cannot ghost-apply.
             cache.select(Constants.PREF_SUBHARMONIC_EXPANDER)
             val subHarmExpEnabled = cache.get(R.string.key_subharmonic_expander_enable, false)
-            val subHarmExpGainIds = intArrayOf(
-                R.string.key_subharmonic_expander_gain_1, R.string.key_subharmonic_expander_gain_2,
-                R.string.key_subharmonic_expander_gain_3, R.string.key_subharmonic_expander_gain_4,
-                R.string.key_subharmonic_expander_gain_5, R.string.key_subharmonic_expander_gain_6,
-                R.string.key_subharmonic_expander_gain_7, R.string.key_subharmonic_expander_gain_8,
-                R.string.key_subharmonic_expander_gain_9
+            val subHarmExpGains = floatArrayOf(
+                cache.get(R.string.key_subharmonic_expander_gain_1, 0.001f),
+                cache.get(R.string.key_subharmonic_expander_gain_2, 0.001f),
+                cache.get(R.string.key_subharmonic_expander_gain_3, 0.001f),
+                0f, 0f, 0f, 0f, 0f, 0f
             )
-            val subHarmExpGains = FloatArray(9) { idx -> cache.get(subHarmExpGainIds[idx], 0.001f) }
             val subHarmExpCrossover = cache.get(R.string.key_subharmonic_expander_crossover, 120f)
             val subHarmExpMix = cache.get(R.string.key_subharmonic_expander_mix, 50f)
 

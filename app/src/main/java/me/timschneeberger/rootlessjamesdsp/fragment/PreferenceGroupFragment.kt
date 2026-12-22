@@ -222,12 +222,6 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                     getString(R.string.key_subharmonic_expander_gain_1),
                     getString(R.string.key_subharmonic_expander_gain_2),
                     getString(R.string.key_subharmonic_expander_gain_3),
-                    getString(R.string.key_subharmonic_expander_gain_4),
-                    getString(R.string.key_subharmonic_expander_gain_5),
-                    getString(R.string.key_subharmonic_expander_gain_6),
-                    getString(R.string.key_subharmonic_expander_gain_7),
-                    getString(R.string.key_subharmonic_expander_gain_8),
-                    getString(R.string.key_subharmonic_expander_gain_9),
                 ),
                 thdPrefKey = "subharmonic_expander_thd_summary"
             )

@@ -81,10 +81,12 @@ class ExpanderGraphPreference : Preference, SharedPreferences.OnSharedPreference
             return
         }
 
-        // Harmonic expander has gain_2..gain_10 (9 bars), sub-harmonic has gain_1..gain_9 (9 bars)
-        // THD bar (10th) is computed inside ExpanderSurface from these 9 gains.
-        val gains = FloatArray(9)
-        for (i in 0 until 9) {
+        // Harmonic expander has gain_2..gain_10 (9 bars), sub-harmonic exposes
+        // only the three musically meaningful sub-octaves f/2..f/4.
+        // THD bar is computed inside ExpanderSurface from these gains.
+        val barCount = if (isSubHarmonic) 3 else 9
+        val gains = FloatArray(barCount)
+        for (i in 0 until barCount) {
             val keyName = if (isSubHarmonic)
                 "key_subharmonic_expander_gain_${1 + i}"
             else
