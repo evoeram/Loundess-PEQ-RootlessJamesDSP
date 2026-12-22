@@ -16,7 +16,9 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PersistableBundle
 import android.view.HapticFeedbackConstants
 import android.widget.CheckBox
@@ -89,7 +91,6 @@ import me.timschneeberger.rootlessjamesdsp.view.FloatingToggleButton
 import org.koin.core.component.inject
 import timber.log.Timber
 import java.io.File
-import java.util.Timer
 import kotlin.concurrent.schedule
 
 
@@ -838,9 +839,11 @@ class MainActivity : BaseActivity() {
 
     private fun quitGracefully() {
         CrashlyticsImpl.sendUnsentReports()
-        Timer().schedule(2000){
-            this@MainActivity.finishAndRemoveTask()
-        }
+        // A one-shot Timer's thread only ends once the object is collected;
+        // a post on the main handler ends with the work (port 8298106b).
+        Handler(Looper.getMainLooper()).postDelayed(
+            { this@MainActivity.finishAndRemoveTask() }, 2000
+        )
     }
 
     class FakePresetFragment : Fragment(), TargetFragment {
