@@ -396,6 +396,10 @@
     <string name="voice_isolation_boost">Boost voice</string>
     <string name="voice_isolation_auto">Auto mode</string>
     <string name="voice_isolation_auto_summary">Softens background reduction between speech passages</string>
+    <string name="voice_isolation_channel_mode">Channel mode</string>
+    <string name="voice_isolation_channel_mode_auto">Auto (model recommendation)</string>
+    <string name="voice_isolation_channel_mode_mono">Mono downmix (one shared chain, half the CPU)</string>
+    <string name="voice_isolation_channel_mode_stereo">Stereo (one chain per ear; heavy models may stutter if the CPU cannot keep up)</string>
 
     <string name="geq_enable">Arbitrary response equalizer</string>
     <string name="geq_nodes">Magnitude response</string>

@@ -41,3 +41,28 @@ enum class EnhancerModel(
         fun fromKey(key: String?): EnhancerModel = entries.firstOrNull { it.key == key } ?: Default
     }
 }
+
+/**
+ * User-selectable channel layout of the enhancer chain. [AUTO] follows the
+ * model recommendation ([EnhancerModel.mono]); [STEREO] runs one chain per
+ * ear at twice the inference cost, which heavy models may not sustain in
+ * real time on mid-range SoCs.
+ */
+enum class IsolationChannelMode(val key: String) {
+    AUTO("auto"),
+    MONO("mono"),
+    STEREO("stereo"),
+    ;
+
+    /** Resolves against the model recommendation: true = single mono chain. */
+    fun resolvesToMono(model: EnhancerModel): Boolean = when (this) {
+        MONO -> true
+        STEREO -> false
+        AUTO -> model.mono
+    }
+
+    companion object {
+        fun fromKey(key: String?): IsolationChannelMode =
+            entries.firstOrNull { it.key == key } ?: AUTO
+    }
+}

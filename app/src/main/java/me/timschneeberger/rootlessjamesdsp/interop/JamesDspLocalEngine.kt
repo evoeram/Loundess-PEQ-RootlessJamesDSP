@@ -9,6 +9,7 @@ import android.os.Build
 import me.timschneeberger.rootlessjamesdsp.interop.structure.EelVmVariable
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.voiceisolation.EnhancerModel
+import me.timschneeberger.rootlessjamesdsp.voiceisolation.IsolationChannelMode
 import me.timschneeberger.rootlessjamesdsp.voiceisolation.VoiceIsolationProcessor
 import me.timschneeberger.rootlessjamesdsp.voiceisolation.VoiceIsolationSettings
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
@@ -225,7 +226,8 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
         voiceReductionPct: Double,
         boostDb: Double,
         autoMode: Boolean,
-        modelKey: String
+        modelKey: String,
+        channelModeKey: String
     ): Boolean {
         if (!enable) {
             voiceIsolation?.enabled = false
@@ -236,7 +238,8 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
             Timber.w("setVoiceIsolation: skipping, sample rate not yet known ($sampleRate)")
             return false
         }
-        if (!processor.configure(sampleRate.toInt(), EnhancerModel.fromKey(modelKey))) {
+        val channelMode = IsolationChannelMode.fromKey(channelModeKey)
+        if (!processor.configure(sampleRate.toInt(), EnhancerModel.fromKey(modelKey), channelMode)) {
             Timber.w("setVoiceIsolation: model $modelKey is not available at $sampleRate Hz")
             return false
         }

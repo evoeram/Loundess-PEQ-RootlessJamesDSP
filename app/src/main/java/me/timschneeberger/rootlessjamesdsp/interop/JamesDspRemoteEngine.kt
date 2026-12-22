@@ -667,7 +667,8 @@ class JamesDspRemoteEngine(
         voiceReductionPct: Double,
         boostDb: Double,
         autoMode: Boolean,
-        modelKey: String
+        modelKey: String,
+        channelModeKey: String
     ): Boolean {
         if (enable) Timber.i("Voice Isolation is unavailable in the root engine; keeping audio untouched")
         return !enable

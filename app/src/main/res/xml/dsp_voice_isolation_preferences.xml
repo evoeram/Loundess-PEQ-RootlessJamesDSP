@@ -19,6 +19,14 @@
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false"/>
         <ListPreference
+            android:key="@string/key_voice_isolation_channel_mode"
+            android:title="@string/voice_isolation_channel_mode"
+            android:defaultValue="auto"
+            android:entries="@array/voice_isolation_channel_modes"
+            android:entryValues="@array/voice_isolation_channel_modes_values"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false"/>
+        <ListPreference
             android:key="@string/key_voice_isolation_preset"
             android:title="@string/voice_isolation_preset"
             android:defaultValue="film"

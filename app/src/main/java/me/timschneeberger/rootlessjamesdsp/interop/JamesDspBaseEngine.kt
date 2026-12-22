@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.hrtf.BinauralSets
+import me.timschneeberger.rootlessjamesdsp.voiceisolation.IsolationChannelMode
 import me.timschneeberger.rootlessjamesdsp.interop.structure.EelVmVariable
 import me.timschneeberger.rootlessjamesdsp.model.DynamicEqBand
 import me.timschneeberger.rootlessjamesdsp.model.DynamicEqBandList
@@ -540,7 +541,8 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                         setVoiceIsolation(
                             voiceIsolationEnabled, sampleRate.toDouble(),
                             voiceIsolationReduction, voiceIsolationVoiceReduction,
-                            voiceIsolationBoost, voiceIsolationAuto, voiceIsolationModel
+                            voiceIsolationBoost, voiceIsolationAuto, voiceIsolationModel,
+                            cache.get(R.string.key_voice_isolation_channel_mode, IsolationChannelMode.AUTO.key)
                         )
                     }
                     Constants.PREF_CONVOLVER -> {
@@ -1101,6 +1103,7 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
 
     // Voice isolation: streaming ML enhancer (rootless engine only).
     // reductionPct/voiceReductionPct: 0..100 background/voice attenuation, boostDb: 0..6 voice gain.
+    // channelModeKey: auto | mono | stereo — mono runs one shared chain on the downmix.
     open fun setVoiceIsolation(
         enable: Boolean,
         sampleRate: Double,
@@ -1108,7 +1111,8 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         voiceReductionPct: Double,
         boostDb: Double,
         autoMode: Boolean,
-        modelKey: String
+        modelKey: String,
+        channelModeKey: String = IsolationChannelMode.AUTO.key
     ): Boolean = false
 
     /** Whether this engine can run the ML Voice Isolation stage in its own process. */

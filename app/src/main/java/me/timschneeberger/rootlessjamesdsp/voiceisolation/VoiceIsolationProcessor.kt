@@ -46,25 +46,30 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
     fun hopBudgetMs(): Float = pipeline?.hopBudgetMs ?: 0f
 
     /**
-     * (Re)builds the pipeline for [sampleRate] and [model]. Returns false when the assets are
-     * missing or the graphs refuse to load, in which case the stage stays off.
+     * (Re)builds the pipeline for [sampleRate], [model] and [channelMode]. Returns false when the
+     * assets are missing or the graphs refuse to load, in which case the stage stays off.
      */
-    fun configure(sampleRate: Int, model: EnhancerModel): Boolean {
+    fun configure(sampleRate: Int, model: EnhancerModel, channelMode: IsolationChannelMode = IsolationChannelMode.AUTO): Boolean {
         if (sampleRate <= 0) return false
         val current = pipeline
-        if (current != null && current.sampleRate == sampleRate && current.modelKey == model.key) {
+        if (current != null && current.sampleRate == sampleRate &&
+            current.modelKey == model.key && current.channelMode == channelMode
+        ) {
             this.model = model
             enabled = true
             return true
         }
 
         return synchronized(this) {
-            if (pipeline?.sampleRate == sampleRate && pipeline?.modelKey == model.key) {
+            if (pipeline?.sampleRate == sampleRate &&
+                pipeline?.modelKey == model.key &&
+                pipeline?.channelMode == channelMode
+            ) {
                 enabled = true
                 return true
             }
-            val created = runCatching { buildPipeline(sampleRate, model) }
-                .onFailure { Timber.e(it, "VoiceIsolation: pipeline for $sampleRate Hz / ${model.key} failed to build") }
+            val created = runCatching { buildPipeline(sampleRate, model, channelMode) }
+                .onFailure { Timber.e(it, "VoiceIsolation: pipeline for $sampleRate Hz / ${model.key} / $channelMode failed to build") }
                 .getOrNull()
             pipeline?.close()
             pipeline = created
@@ -72,7 +77,7 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
             enabled = created != null
             if (created != null) {
                 Timber.i(
-                    "VoiceIsolation: ${model.key} ready at ${sampleRate}Hz, " +
+                    "VoiceIsolation: ${model.key} ready at ${sampleRate}Hz ($channelMode), " +
                         "${created.hopSize} samples/${created.modelSampleRate}Hz hop, " +
                         "latency %.1f ms".format(created.latencyMs)
                 )
@@ -144,10 +149,10 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
     private var cachedKey: String? = null
     private var cachedBytes: List<ByteArray>? = null
 
-    private fun buildPipeline(sampleRate: Int, model: EnhancerModel): Pipeline {
+    private fun buildPipeline(sampleRate: Int, model: EnhancerModel, channelMode: IsolationChannelMode): Pipeline {
         val bytes = loadAssets(model)
             ?: throw IllegalStateException("Voice Isolation model ${model.key} is not installed")
-        return Pipeline(sampleRate, model, bytes)
+        return Pipeline(sampleRate, model, bytes, channelMode)
     }
 
     /** Reads the model files, keeping the last set so switching back does not re-read them. */
@@ -168,6 +173,7 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
         val sampleRate: Int,
         model: EnhancerModel,
         modelBytes: List<ByteArray>,
+        val channelMode: IsolationChannelMode,
     ) : AutoCloseable {
         val modelKey: String = model.key
         val channels = arrayOf(
@@ -180,8 +186,8 @@ class VoiceIsolationProcessor(private val context: Context) : AutoCloseable {
         val latencyMs: Float get() = channels.first().latencyMs
         var outputPeak = 0f
 
-        /** Mono models run a single chain on the downmix, duplicated into both ears. */
-        private val mono = model.mono
+        /** Model recommendation overridden by the user's channel mode choice. */
+        private val mono = channelMode.resolvesToMono(model)
 
         private var scratch: FloatArray = FloatArray(0)
 

@@ -239,6 +239,17 @@
         <item>dpdfnet8_48khz_hr</item>
     </string-array>
 
+    <string-array name="voice_isolation_channel_modes">
+        <item>@string/voice_isolation_channel_mode_auto</item>
+        <item>@string/voice_isolation_channel_mode_mono</item>
+        <item>@string/voice_isolation_channel_mode_stereo</item>
+    </string-array>
+    <string-array name="voice_isolation_channel_modes_values" translatable="false">
+        <item>auto</item>
+        <item>mono</item>
+        <item>stereo</item>
+    </string-array>
+
     <string-array name="voice_isolation_presets" translatable="false">
         <item>@string/voice_isolation_preset_podcast</item>
         <item>@string/voice_isolation_preset_film</item>

@@ -280,6 +280,7 @@
     <string name="key_voice_isolation_voice_reduction" translatable="false">voice_isolation_voice_reduction</string>
     <string name="key_voice_isolation_boost" translatable="false">voice_isolation_boost</string>
     <string name="key_voice_isolation_auto" translatable="false">voice_isolation_auto</string>
+    <string name="key_voice_isolation_channel_mode" translatable="false">voice_isolation_channel_mode</string>
 
     <string name="key_output_control_enable" translatable="false">output_control_enable</string>
     <string name="key_limiter_threshold" translatable="false">limiter_threshold</string>
