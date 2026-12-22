@@ -9,9 +9,12 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.MainApplication
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.adapter.AppBlocklistAdapter
@@ -22,6 +25,7 @@ import me.timschneeberger.rootlessjamesdsp.model.room.AppBlocklistViewModel
 import me.timschneeberger.rootlessjamesdsp.model.room.AppBlocklistViewModelFactory
 import me.timschneeberger.rootlessjamesdsp.model.room.BlockedApp
 import me.timschneeberger.rootlessjamesdsp.session.dump.DumpManager
+import timber.log.Timber
 import me.timschneeberger.rootlessjamesdsp.session.rootless.SessionRecordingPolicyManager
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.getAppIcon
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.getAppNameFromUidSafe
@@ -49,7 +53,8 @@ class BlocklistFragment : Fragment() {
     private val iconCache: HashMap<Int, Drawable> = hashMapOf()
 
     private lateinit var sessionRecordingPolicyManager: SessionRecordingPolicyManager
-    private val policyPollingScope = CoroutineScope(Dispatchers.Main)
+    private val policyPollingScope = CoroutineScope(Dispatchers.Main.immediate)
+    private var policyRequest: Job? = null
     private var restrictedApps = arrayOf<String>()
 
     override fun onCreateView(
@@ -167,25 +172,39 @@ class BlocklistFragment : Fragment() {
 
     private fun updateUnsupportedApps() {
         if(isRootless()) {
-            policyPollingScope.launch {
-                val isAllowed = preferences.get<Boolean>(R.string.key_session_exclude_restricted)
-
-                restrictedApps = if (!isAllowed) {
-                    arrayOf()
-                } else {
-                    dumpManager.dumpCaptureAllowlistLog()?.let {
-                        sessionRecordingPolicyManager.update(it)
+            // The dump is a binder dump into a pipe plus regex parsing, and
+            // every restricted uid costs an app name lookup: none of that
+            // belongs on the main thread (port 8db9e9ac). A newer request
+            // cancels an older one; the result is applied on the main thread
+            // only while the view is still there.
+            policyRequest?.cancel()
+            policyRequest = policyPollingScope.launch {
+                val restricted = try {
+                    withContext(Dispatchers.IO) {
+                        val isAllowed = preferences.get<Boolean>(R.string.key_session_exclude_restricted)
+                        if (!isAllowed) {
+                            arrayOf()
+                        } else {
+                            dumpManager.dumpCaptureAllowlistLog()?.let {
+                                sessionRecordingPolicyManager.update(it)
+                            }
+                            sessionRecordingPolicyManager
+                                .getRestrictedUids()
+                                .map { """${requireContext().getAppNameFromUidSafe(it)} (UID $it)""" }
+                                .toTypedArray()
+                        }
                     }
-
-                    sessionRecordingPolicyManager
-                        .getRestrictedUids()
-                        .map { """${requireContext().getAppNameFromUidSafe(it)} (UID $it)""" }
-                        .toTypedArray()
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    Timber.w(e, "Failed to read the capture policy")
+                    arrayOf<String>()
                 }
 
-                this@BlocklistFragment.binding.notice.isVisible = restrictedApps.isNotEmpty()
+                if (!isAdded) return@launch
+                restrictedApps = restricted
+                binding.notice.isVisible = restrictedApps.isNotEmpty()
                 context?.let {
-                    this@BlocklistFragment.binding.noticeLabel.text = it.resources.getQuantityString(
+                    binding.noticeLabel.text = it.resources.getQuantityString(
                         R.plurals.unsupported_apps,
                         restrictedApps.size,
                         restrictedApps.size
