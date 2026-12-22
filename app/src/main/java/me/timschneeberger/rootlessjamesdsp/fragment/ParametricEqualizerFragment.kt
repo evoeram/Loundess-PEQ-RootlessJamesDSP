@@ -517,22 +517,23 @@ class ParametricEqualizerFragment : Fragment() {
             getString(if (collapsed) R.string.peq_preview else R.string.peq_preview_collapsed)
     }
 
-    @SuppressLint("ApplySharedPref")
+    // apply(), not commit(): the band editor saves on every knob step, and commit() writes the
+    // file on the main thread each time. The in-memory copy that listeners and the engine read is
+    // updated at once, and Android waits for pending writes when the screen stops.
     private fun save() {
         requireContext().getSharedPreferences(Constants.PREF_PEQ, Context.MODE_PRIVATE)
             .edit()
             .putString(getString(R.string.key_peq_bands), adapter.bands.serialize())
             .putFloat(getString(R.string.key_peq_preamp), binding.preampInput.value)
-            .commit()
+            .apply()
         requireContext().sendLocalBroadcast(Intent(Constants.ACTION_PARAMETRIC_EQ_CHANGED))
     }
 
-    @SuppressLint("ApplySharedPref")
     private fun savePreamp() {
         requireContext().getSharedPreferences(Constants.PREF_PEQ, Context.MODE_PRIVATE)
             .edit()
             .putFloat(getString(R.string.key_peq_preamp), binding.preampInput.value)
-            .commit()
+            .apply()
         requireContext().sendLocalBroadcast(Intent(Constants.ACTION_PARAMETRIC_EQ_CHANGED))
     }
 

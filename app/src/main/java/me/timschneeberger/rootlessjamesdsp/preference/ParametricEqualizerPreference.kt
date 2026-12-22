@@ -22,6 +22,9 @@ class ParametricEqualizerPreference : Preference {
     private var binding: PreferenceParametricEqualizerBinding? = null
     private var initialValue: String = ""
 
+    /** The preamp the preview currently shows; part of the broadcast dedup check. */
+    private var shownPreampDb = Double.NaN
+
     private val broadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             updateFromPreferences()
@@ -74,20 +77,30 @@ class ParametricEqualizerPreference : Preference {
     }
 
     fun updateFromPreferences() {
-        initialValue = getPersistedString(initialValue)
-        setEqualizerViewValues(initialValue)
+        // The PEQ editor broadcasts on every knob step and the broadcast comes
+        // back to this preview too. Re-parsing and redrawing an unchanged curve
+        // is wasted work, so a broadcast that matches what is already shown is
+        // skipped (port 11932fd8). The preamp is part of what the preview shows,
+        // so it takes part in the comparison.
+        val value = getPersistedString(initialValue)
+        val preampDb = context.getSharedPreferences(Constants.PREF_PEQ, Context.MODE_PRIVATE)
+            .getFloat(context.getString(R.string.key_peq_preamp), 0f).toDouble()
+        if (value == initialValue && preampDb == shownPreampDb) return
+        initialValue = value
+        shownPreampDb = preampDb
+        setEqualizerViewValues(value, preampDb)
     }
 
-    private fun setEqualizerViewValues(value: String) {
+    private fun setEqualizerViewValues(value: String, preampDb: Double? = null) {
         val bands = ParametricEqBandList()
         bands.deserialize(value)
 
         // Read preamp from SharedPreferences so the main screen preview reflects it
-        val preampDb = context.getSharedPreferences(Constants.PREF_PEQ, Context.MODE_PRIVATE)
+        val preamp = preampDb ?: context.getSharedPreferences(Constants.PREF_PEQ, Context.MODE_PRIVATE)
             .getFloat(context.getString(R.string.key_peq_preamp), 0f)
             .toDouble()
 
-        binding?.layoutEqualizer?.setBands(bands, preampDb)
+        binding?.layoutEqualizer?.setBands(bands, preamp)
         try {
             binding?.bandCount?.text =
                 context.resources.getQuantityString(R.plurals.peq_bands_count, bands.size, bands.size)
