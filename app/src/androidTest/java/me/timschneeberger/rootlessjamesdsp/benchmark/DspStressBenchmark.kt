@@ -380,4 +380,111 @@ class DspStressBenchmark {
         }
         Log.i(TAG, sb.toString())
     }
+
+    /**
+     * Full IEM parameter set, structural params first and enable last so the
+     * bridge rebuilds the engine exactly once per stage configuration.
+     * Units match the engine sync: width degrees*100, wet percent,
+     * output gain dB*10.
+     */
+    private fun iemHeavy(
+        self: JamesDspHandle,
+        encoder: Int = 3,          // 0 stereo, 1 multi, 2 granular, 3 halo 7.1
+        order: Int = 3,            // ambisonics order 1..3
+        render: Int = 2,           // 0 plain speakers, 1 halo downmix, 2 KU100
+        headphoneEq: Int = 21,     // -1 off, 21 HD650
+        latencyProfile: Int = 1,   // 0 low, 1 balanced, 2 stable
+        limiter: Boolean = true,
+    ): Boolean =
+        JamesDspWrapper.setIemParameter(self, 0x12005, latencyProfile, 0, 0) &&
+            JamesDspWrapper.setIemParameter(self, 0x12004, encoder, 0, 0) &&
+            JamesDspWrapper.setIemParameter(self, 0x12008, render, 0, 0) &&
+            JamesDspWrapper.setIemParameter(self, 0x12003, order, 0, 0) &&
+            JamesDspWrapper.setIemParameter(self, 0x12060, headphoneEq, 0, 0) &&
+            JamesDspWrapper.setIemParameter(self, 0x12006, if (limiter) 1 else 0, 0, 0) &&
+            JamesDspWrapper.setIemParameter(self, 0x12007, -30, 0, 0) &&
+            JamesDspWrapper.setIemParameter(self, 0x12001, 100, 0, 0) &&
+            JamesDspWrapper.setIemParameter(self, 0x12002, 0, 0, 0) &&
+            JamesDspWrapper.setIemParameter(self, 0x12013, 10000, 0, 0) && // 100 deg width
+            JamesDspWrapper.setIemParameter(self, 0x12000, 1, 0, 0)
+
+    private fun logSummary(results: LinkedHashMap<String, Double>, baselineKey: String) {
+        val baseline = results[baselineKey] ?: 0.0
+        val sb = StringBuilder("SUMMARY (RTx, share vs $baselineKey, CPU%):\n")
+        for ((name, rtx) in results) {
+            if (rtx.isNaN()) { sb.append("  $name: FAILED\n"); continue }
+            val share = if (baseline > 0) rtx / baseline * 100.0 else 0.0
+            sb.append(String.format("  %-34s RTx=%5.2f  vsBase=%5.1f%%  cpu=%6.2f%%%n",
+                name, rtx, share, rtx * 100.0))
+        }
+        Log.i(TAG, sb.toString())
+    }
+
+    /**
+     * Stress sweep for the spatial stages only: binaural upmix HRIR length and
+     * spread parameters, the full IEM encoder/render/order/EQ/limiter/latency
+     * matrix, and every spatializer chained at once. Run standalone with:
+     *
+     *   gradlew :app:connectedRootlessFullDebugAndroidTest
+     *     -Pandroid.testInstrumentationRunnerArguments.class=\
+     *       me.timschneeberger.rootlessjamesdsp.benchmark.DspStressBenchmark#spatialProfile
+     */
+    @Test
+    fun spatialProfile() {
+        val results = LinkedHashMap<String, Double>()
+
+        // --- Binaural upmix: HRIR length drives the upmix convolution cost
+        for (taps in intArrayOf(64, 128, 256, 512)) {
+            results["bin_${taps}t"] = timeStage("binaural_${taps}taps_max") { self ->
+                JamesDspWrapper.setBinauralHrir(self, syntheticHrir(taps), 9, taps, FS_I, 0) &&
+                    JamesDspWrapper.setBinaural(self, true, 100f, 100f, 100f, 100f, 100f)
+            }
+        }
+
+        // --- IEM: encoder modes at third order through the KU100 head
+        val encoderNames = listOf("stereo", "multi", "granular", "halo")
+        for (mode in encoderNames.indices) {
+            results["iem_enc_$mode"] = timeStage("iem_encoder_${encoderNames[mode]}_ord3") { self ->
+                iemHeavy(self, encoder = mode)
+            }
+        }
+
+        // --- IEM: render modes with the heaviest encoder
+        val renderNames = listOf("plain", "haloMix", "ku100")
+        for (render in renderNames.indices) {
+            results["iem_render_$render"] = timeStage("iem_render_${renderNames[render]}") { self ->
+                iemHeavy(self, render = render)
+            }
+        }
+
+        // --- IEM: ambisonics order sweep (channel count 4/9/16)
+        for (order in 1..3) {
+            results["iem_ord_$order"] = timeStage("iem_halo_ku100_ord$order") { self ->
+                iemHeavy(self, order = order)
+            }
+        }
+
+        // --- IEM: headphone EQ and limiter
+        results["iem_hq_off"] = timeStage("iem_hq_off") { self -> iemHeavy(self, headphoneEq = -1) }
+        results["iem_lim_off"] = timeStage("iem_limiter_off") { self -> iemHeavy(self, limiter = false) }
+
+        // --- IEM: latency profiles (block sizing inside the engine)
+        val latencyNames = listOf("low", "balanced", "stable")
+        for (profile in latencyNames.indices) {
+            results["iem_lat_$profile"] = timeStage("iem_latency_${latencyNames[profile]}") { self ->
+                iemHeavy(self, latencyProfile = profile)
+            }
+        }
+
+        // --- Every spatializer chained at once, heaviest settings
+        results["spatial_stack"] = timeStage("SPATIAL_STACK_max") { self ->
+            JamesDspWrapper.setBinauralHrir(self, syntheticHrir(512), 9, 512, FS_I, 0) &&
+                JamesDspWrapper.setBinaural(self, true, 100f, 100f, 100f, 100f, 100f) &&
+                JamesDspWrapper.setCrossfeed(self, true, 99, 700, 60) &&
+                JamesDspWrapper.setStereoEnhancement(self, true, 100f) &&
+                iemHeavy(self)
+        }
+
+        logSummary(results, "bin_64t")
+    }
 }
