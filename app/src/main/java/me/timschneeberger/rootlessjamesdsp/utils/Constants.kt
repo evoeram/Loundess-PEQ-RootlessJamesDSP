@@ -36,6 +36,23 @@ object Constants {
     const val PREF_MEASUREMENT = "dsp_measurement"
     const val PREF_SQUIG = "dsp_squig"
     const val PREF_BINAURAL = "dsp_binaural"
+    const val PREF_IEM = "dsp_iem"
+
+    // IEM spatial audio parameter block, the 0x12000..0x12103 range of
+    // NEURAX-FX/ViPERFX_RE. Each command carries three int values (most use
+    // only the first); both engines send them as a three-float payload.
+    const val PARAM_IEM_ENABLE = 0x12000
+    const val PARAM_IEM_WET = 0x12001
+    const val PARAM_IEM_OUTPUT_GAIN = 0x12002
+    const val PARAM_IEM_ORDER = 0x12003
+    const val PARAM_IEM_ENCODER_MODE = 0x12004
+    const val PARAM_IEM_LATENCY_PROFILE = 0x12005
+    const val PARAM_IEM_LIMITER_ENABLE = 0x12006
+    const val PARAM_IEM_LIMITER_CEILING = 0x12007
+    const val PARAM_IEM_RENDER_MODE = 0x12008
+    const val PARAM_IEM_STEREO_WIDTH = 0x12013
+    const val PARAM_IEM_ROTATION_YAW = 0x12050
+    const val PARAM_IEM_HEADPHONE_EQ = 0x12060
 
     // Default string values
     const val DEFAULT_CONVOLVER_ADVIMP = "-80;-100;0;0;0;0"

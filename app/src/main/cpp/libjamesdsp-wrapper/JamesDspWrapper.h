@@ -36,6 +36,9 @@ typedef struct
     viper_agc_t* viperAgc;
     cure_t* cure;
     tape_t* tape;
+    // IEM spatial audio engine (see iemdsp/bridge/IemBridge.h); NULL when the
+    // engine could not be built at the current rate
+    void* iemBridge;
     // Audio-thread-only conversion scratch. Retained across blocks to avoid
     // allocator work and zero-initialisation in the PCM16 real-time path.
     std::vector<float> pcm16Scratch;

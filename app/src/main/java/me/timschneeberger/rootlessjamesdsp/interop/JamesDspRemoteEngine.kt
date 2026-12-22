@@ -335,8 +335,15 @@ class JamesDspRemoteEngine(
         return paramsResult and (effect.setParameter(PARAM_BINAURAL_ENABLE, enable.toShort()) == AudioEffect.SUCCESS)
     }
 
-    fun reloadConvolverIfSampleRateChanged() {
-        val currentSampleRate = sampleRate.toInt()
+    override fun setIemParam(param: Int, v1: Int, v2: Int, v3: Int): Boolean {
+        // Three int values as a float payload; small integers are exact in
+        // float32, and the effect casts them back.
+        return effect.setParameterFloatArray(
+            param, floatArrayOf(v1.toFloat(), v2.toFloat(), v3.toFloat())
+        ) == AudioEffect.SUCCESS
+    }
+
+    fun reloadConvolverIfSampleRateChanged() {        val currentSampleRate = sampleRate.toInt()
         // The head set of the Binaural upmix is made for one rate too; the
         // effect plays nothing with a set for another rate until it is resent.
         if (currentSampleRate > 0 && binauralSampleRate > 0 && currentSampleRate != binauralSampleRate) {

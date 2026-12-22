@@ -145,6 +145,17 @@
     <string name="key_binaural_file" translatable="false">binaural_file</string>
     <string name="key_binaural_even_out" translatable="false">binaural_even_out</string>
     <string name="key_binaural_speaker_off" translatable="false">binaural_speaker_off</string>
+    <string name="key_iem_enable" translatable="false">iem_enable</string>
+    <string name="key_iem_encoder_mode" translatable="false">iem_encoder_mode</string>
+    <string name="key_iem_render_mode" translatable="false">iem_render_mode</string>
+    <string name="key_iem_order" translatable="false">iem_order</string>
+    <string name="key_iem_headphone_eq" translatable="false">iem_headphone_eq</string>
+    <string name="key_iem_width" translatable="false">iem_width</string>
+    <string name="key_iem_yaw" translatable="false">iem_yaw</string>
+    <string name="key_iem_wet" translatable="false">iem_wet</string>
+    <string name="key_iem_output_gain" translatable="false">iem_output_gain</string>
+    <string name="key_iem_limiter_enable" translatable="false">iem_limiter_enable</string>
+    <string name="key_iem_limiter_ceiling" translatable="false">iem_limiter_ceiling</string>
 
     <string name="key_crossfeed_enable" translatable="false">bs2b_crossfeed_enable</string>
     <string name="key_crossfeed_mode" translatable="false">bs2b_crossfeed_mode</string>

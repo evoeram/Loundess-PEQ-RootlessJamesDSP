@@ -315,6 +315,11 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
         return withNativeHandle { JamesDspWrapper.setVacuumTube(it, enable, level) } ?: false
     }
 
+    override fun setIemParam(param: Int, v1: Int, v2: Int, v3: Int): Boolean
+    {
+        return withNativeHandle { JamesDspWrapper.setIemParameter(it, param, v1, v2, v3) } ?: false
+    }
+
     override fun setHarmonicExpander(enable: Boolean, harmonicGains: FloatArray, crossoverFreq: Float, mix: Float): Boolean
     {
         return withNativeHandle { JamesDspWrapper.setHarmonicExpander(it, enable, harmonicGains, crossoverFreq, mix) } ?: false

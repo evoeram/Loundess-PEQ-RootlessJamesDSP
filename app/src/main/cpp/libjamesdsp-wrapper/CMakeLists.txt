@@ -30,6 +30,7 @@ target_link_libraries( # Specifies the target library.
         jdspimprestoolbox
         crashlytics-connector
         jamesdsp
+        iemdsp
 
         # Links the target library to the log library
         # included in the NDK.

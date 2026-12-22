@@ -56,6 +56,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         Triple(R.id.card_subharmonic_expander, Constants.PREF_SUBHARMONIC_EXPANDER, R.string.key_subharmonic_expander_enable),
         Triple(R.id.card_stereowide, Constants.PREF_STEREOWIDE, R.string.key_stereowide_enable),
         Triple(R.id.card_binaural, Constants.PREF_BINAURAL, R.string.key_binaural_enable),
+        Triple(R.id.card_iem, Constants.PREF_IEM, R.string.key_iem_enable),
         Triple(R.id.card_crossfeed, Constants.PREF_CROSSFEED, R.string.key_crossfeed_enable),
         Triple(R.id.card_reverb, Constants.PREF_REVERB, R.string.key_reverb_enable),
         Triple(R.id.card_loudness, Constants.PREF_LOUDNESS, R.string.key_loudness_enable),
@@ -191,6 +192,10 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             .replace(
                 R.id.card_binaural, PreferenceGroupFragment.newInstance(Constants.PREF_BINAURAL,
                     R.xml.dsp_binaural_preferences
+                ))
+            .replace(
+                R.id.card_iem, PreferenceGroupFragment.newInstance(Constants.PREF_IEM,
+                    R.xml.dsp_iem_preferences
                 ))
             .replace(
                 R.id.card_crossfeed, PreferenceGroupFragment.newInstance(Constants.PREF_CROSSFEED,

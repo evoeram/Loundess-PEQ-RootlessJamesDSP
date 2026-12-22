@@ -622,4 +622,88 @@
         <item>0</item>
         <item>1</item>
     </string-array>
+    <string-array name="iem_encoder_modes">
+        <item>Stereo</item>
+        <item>Multi</item>
+        <item>Granular</item>
+        <item>Halo 7.1</item>
+    </string-array>
+    <string-array name="iem_encoder_modes_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+    <string-array name="iem_render_modes">
+        <item>Plain speakers, no head</item>
+        <item>Halo Downmix</item>
+        <item>KU100 dummy head</item>
+    </string-array>
+    <string-array name="iem_render_modes_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="iem_orders">
+        <item>First order (4 channels)</item>
+        <item>Second order (9 channels)</item>
+        <item>Third order (16 channels)</item>
+    </string-array>
+    <string-array name="iem_orders_values" translatable="false">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+    <string-array name="iem_headphone_eqs">
+        <item>Off</item>
+        <item>AKG K1000 Closed</item>
+        <item>AKG K1000 Open</item>
+        <item>AKG K141 MK2</item>
+        <item>AKG K240 DF</item>
+        <item>AKG K240 MK2</item>
+        <item>AKG K271 MK2</item>
+        <item>AKG K271 Studio</item>
+        <item>AKG K601</item>
+        <item>AKG K701</item>
+        <item>AKG K702</item>
+        <item>Audio-Technica ATH-M50</item>
+        <item>Beyerdynamic DT250</item>
+        <item>Beyerdynamic DT770 Pro 250 Ohm</item>
+        <item>Beyerdynamic DT880</item>
+        <item>Beyerdynamic DT990 Pro</item>
+        <item>Presonus HD7</item>
+        <item>Sennheiser HD430</item>
+        <item>Sennheiser HD480</item>
+        <item>Sennheiser HD560 Ovation II</item>
+        <item>Sennheiser HD565 Ovation</item>
+        <item>Sennheiser HD600</item>
+        <item>Sennheiser HD650</item>
+        <item>Shure SRH940</item>
+    </string-array>
+    <string-array name="iem_headphone_eqs_values" translatable="false">
+        <item>-1</item>
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+        <item>10</item>
+        <item>11</item>
+        <item>12</item>
+        <item>13</item>
+        <item>14</item>
+        <item>15</item>
+        <item>16</item>
+        <item>17</item>
+        <item>18</item>
+        <item>19</item>
+        <item>20</item>
+        <item>21</item>
+        <item>22</item>
+    </string-array>
 </resources>

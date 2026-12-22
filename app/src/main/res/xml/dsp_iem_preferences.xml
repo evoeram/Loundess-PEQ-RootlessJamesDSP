@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
+        android:key="@string/key_iem_enable"
+        android:disableDependentsState="false"
+        android:title="@string/iem_enable"
+        android:icon="@drawable/ic_twotone_speaker_24dp"
+        app:iconSpaceReserved="false">
+        <Preference android:key="section_info" android:title="@string/section_info_title"
+            android:summary="@string/iem_info" android:persistent="false"
+            app:allowDividerAbove="false" app:iconSpaceReserved="false"/>
+
+        <ListPreference
+            android:key="@string/key_iem_encoder_mode"
+            android:title="@string/iem_encoder_mode"
+            android:summary="@string/iem_encoder_mode_summary"
+            android:defaultValue="0"
+            android:entries="@array/iem_encoder_modes"
+            android:entryValues="@array/iem_encoder_modes_values"
+            app:useSimpleSummaryProvider="false"
+            app:allowDividerAbove="false" app:iconSpaceReserved="false"/>
+        <ListPreference
+            android:key="@string/key_iem_render_mode"
+            android:title="@string/iem_render_mode"
+            android:summary="@string/iem_render_mode_summary"
+            android:defaultValue="2"
+            android:entries="@array/iem_render_modes"
+            android:entryValues="@array/iem_render_modes_values"
+            app:useSimpleSummaryProvider="false"
+            app:allowDividerAbove="false" app:iconSpaceReserved="false"/>
+        <ListPreference
+            android:key="@string/key_iem_order"
+            android:title="@string/iem_order"
+            android:summary="@string/iem_order_summary"
+            android:defaultValue="3"
+            android:entries="@array/iem_orders"
+            android:entryValues="@array/iem_orders_values"
+            app:useSimpleSummaryProvider="false"
+            app:allowDividerAbove="false" app:iconSpaceReserved="false"/>
+        <ListPreference
+            android:key="@string/key_iem_headphone_eq"
+            android:title="@string/iem_headphone_eq"
+            android:summary="@string/iem_headphone_eq_summary"
+            android:defaultValue="-1"
+            android:entries="@array/iem_headphone_eqs"
+            android:entryValues="@array/iem_headphone_eqs_values"
+            app:useSimpleSummaryProvider="false"
+            app:allowDividerAbove="false" app:iconSpaceReserved="false"/>
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_iem_width"
+            android:title="@string/iem_width"
+            android:summary="@string/iem_width_summary"
+            android:defaultValue="60"
+            app:minValue="0" app:maxValue="180" app:unit="°" app:precision="0"
+            app:allowDividerAbove="false" app:updatesContinuously="true"
+            app:showSeekBarValue="true" app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_iem_yaw"
+            android:title="@string/iem_yaw"
+            android:summary="@string/iem_yaw_summary"
+            android:defaultValue="0"
+            app:minValue="-180" app:maxValue="180" app:unit="°" app:precision="0"
+            app:allowDividerAbove="false" app:updatesContinuously="true"
+            app:showSeekBarValue="true" app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_iem_wet"
+            android:title="@string/iem_wet"
+            android:summary="@string/iem_wet_summary"
+            android:defaultValue="100"
+            app:minValue="0" app:maxValue="100" app:unit="%" app:precision="0"
+            app:allowDividerAbove="false" app:updatesContinuously="true"
+            app:showSeekBarValue="true" app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_iem_output_gain"
+            android:title="@string/iem_output_gain"
+            android:summary="@string/iem_output_gain_summary"
+            android:defaultValue="0"
+            app:minValue="-24" app:maxValue="24" app:unit=" dB" app:precision="1"
+            app:allowDividerAbove="false" app:updatesContinuously="true"
+            app:showSeekBarValue="true" app:iconSpaceReserved="false"/>
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_iem_limiter_enable"
+            android:title="@string/iem_limiter_enable"
+            android:summary="@string/iem_limiter_enable_summary"
+            android:defaultValue="true"
+            app:allowDividerAbove="false" app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_iem_limiter_ceiling"
+            android:title="@string/iem_limiter_ceiling"
+            android:summary="@string/iem_limiter_ceiling_summary"
+            android:defaultValue="-0.3"
+            app:minValue="-12" app:maxValue="0" app:unit=" dB" app:precision="1"
+            app:allowDividerAbove="false" app:updatesContinuously="true"
+            app:showSeekBarValue="true" app:iconSpaceReserved="false"/>
+    </me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup>
+</PreferenceScreen>

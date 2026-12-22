@@ -26,6 +26,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.se
 import timber.log.Timber
 import java.io.File
 import java.io.FileNotFoundException
+import kotlin.math.roundToInt
 import java.io.FileReader
 
 abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspWrapper.JamesDspCallbacks? = null) : AutoCloseable {
@@ -304,6 +305,19 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             val binEvenOut = cache.get(R.string.key_binaural_even_out, true)
             val binSpeakerOff = cache.get(R.string.key_binaural_speaker_off, true)
 
+            cache.select(Constants.PREF_IEM)
+            val iemEnabled = cache.get(R.string.key_iem_enable, false)
+            val iemEncoderMode = cache.get(R.string.key_iem_encoder_mode, "0").toInt()
+            val iemRenderMode = cache.get(R.string.key_iem_render_mode, "2").toInt()
+            val iemOrder = cache.get(R.string.key_iem_order, "3").toInt()
+            val iemHeadphoneEq = cache.get(R.string.key_iem_headphone_eq, "-1").toInt()
+            val iemWidth = cache.get(R.string.key_iem_width, 60f)
+            val iemYaw = cache.get(R.string.key_iem_yaw, 0f)
+            val iemWet = cache.get(R.string.key_iem_wet, 100f)
+            val iemOutputGain = cache.get(R.string.key_iem_output_gain, 0f)
+            val iemLimiterEnabled = cache.get(R.string.key_iem_limiter_enable, true)
+            val iemLimiterCeiling = cache.get(R.string.key_iem_limiter_ceiling, -0.3f)
+
             cache.select(Constants.PREF_CONVOLVER)
             val convolverEnabled = cache.get(R.string.key_convolver_enable, false)
             val convolverFile = cache.get(R.string.key_convolver_file, "")
@@ -395,6 +409,10 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                     Constants.PREF_BINAURAL -> setBinaural(
                         binEnabled, binAmount, binWidth, binSurround, binHeight, binRoom,
                         binSource, binFile, binEvenOut, binSpeakerOff
+                    )
+                    Constants.PREF_IEM -> setIem(
+                        iemEnabled, iemEncoderMode, iemRenderMode, iemOrder, iemHeadphoneEq,
+                        iemWidth, iemYaw, iemWet, iemOutputGain, iemLimiterEnabled, iemLimiterCeiling
                     )
                     Constants.PREF_CROSSFEED -> setCrossfeed(crossfeedEnabled, crossfeedMode)
                     Constants.PREF_TUBE -> setVacuumTube(tubeEnabled, tubeDrive)
@@ -634,6 +652,34 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         enable: Boolean, amount: Float, width: Float, surround: Float, height: Float, room: Float,
         set: BinauralSets.ForRate?,
     ): Boolean
+
+    /**
+     * The IEM spatial renderer takes (id, value, value, value) commands, the
+     * 0x12000 block it shares with the root-mode effect. Structural changes
+     * (encoder, render mode, order, headphone EQ) go first so the engine
+     * rebuilds once, the switch goes last so nothing runs half configured.
+     */
+    fun setIem(
+        enable: Boolean, encoderMode: Int, renderMode: Int, order: Int, headphoneEq: Int,
+        widthDeg: Float, yawDeg: Float, wetPercent: Float, outputGainDb: Float,
+        limiterEnabled: Boolean, limiterCeilingDb: Float,
+    ): Boolean {
+        var ok = true
+        ok = setIemParam(Constants.PARAM_IEM_ENCODER_MODE, encoderMode, 0, 0) && ok
+        ok = setIemParam(Constants.PARAM_IEM_RENDER_MODE, renderMode, 0, 0) && ok
+        ok = setIemParam(Constants.PARAM_IEM_ORDER, order, 0, 0) && ok
+        ok = setIemParam(Constants.PARAM_IEM_HEADPHONE_EQ, headphoneEq, 0, 0) && ok
+        ok = setIemParam(Constants.PARAM_IEM_STEREO_WIDTH, (widthDeg * 100).roundToInt(), 0, 0) && ok
+        ok = setIemParam(Constants.PARAM_IEM_ROTATION_YAW, (yawDeg * 100).roundToInt(), 0, 0) && ok
+        ok = setIemParam(Constants.PARAM_IEM_WET, wetPercent.roundToInt(), 0, 0) && ok
+        ok = setIemParam(Constants.PARAM_IEM_OUTPUT_GAIN, (outputGainDb * 10).roundToInt(), 0, 0) && ok
+        ok = setIemParam(Constants.PARAM_IEM_LIMITER_ENABLE, if (limiterEnabled) 1 else 0, 0, 0) && ok
+        ok = setIemParam(Constants.PARAM_IEM_LIMITER_CEILING, (limiterCeilingDb * 100).roundToInt(), 0, 0) && ok
+        ok = setIemParam(Constants.PARAM_IEM_ENABLE, if (enable) 1 else 0, 0, 0) && ok
+        return ok
+    }
+
+    protected abstract fun setIemParam(param: Int, v1: Int, v2: Int, v3: Int): Boolean
 
     fun setConvolver(enable: Boolean, impulseResponsePath: String, optimizationMode: Int, waveEditStr: String): Boolean
     {

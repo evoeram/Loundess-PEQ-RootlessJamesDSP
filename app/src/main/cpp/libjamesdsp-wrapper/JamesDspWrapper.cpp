@@ -12,6 +12,7 @@
 #include "EelVmVariable.h"
 #include "biquad/ParametricEqProcessor.h"
 #include "loudness/LoudnessCorrectionProcessor.h"
+#include "IemBridge.h"
 
 extern "C" {
 #include "../EELStdOutExtension.h"
@@ -111,6 +112,7 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_alloc(JNIEnv *e
     cure_init(self->cure);
     self->tape = new tape_t();
     tape_init(self->tape);
+    self->iemBridge = iem_bridge_create(48000, 8192);
 
     jclass callbackClass = env->GetObjectClass(callback);
     if (callbackClass == nullptr)
@@ -212,6 +214,9 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_free(JNIEnv *en
     delete wrapper->tape;
     wrapper->tape = nullptr;
 
+    iem_bridge_destroy(wrapper->iemBridge);
+    wrapper->iemBridge = nullptr;
+
     JamesDSPGlobalMemoryDeallocation();
 
     env->DeleteGlobalRef(wrapper->callbackInterface);
@@ -264,6 +269,10 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setSamplingRate
 {
     DECLARE_DSP_V
     JamesDSPSetSampleRate(dsp, sample_rate, force_refresh);
+    // The IEM engine resamples to its internal rate; a new host rate means a
+    // new pair of resamplers. Parameters survive the rebuild.
+    if (wrapper->iemBridge)
+        iem_bridge_reprepare(wrapper->iemBridge, (uint32_t)sample_rate, 8192);
 }
 
 
@@ -272,6 +281,17 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_isHandleValid(J
 {
     DECLARE_DSP_B // This macro returns false if the DSP object can't be accessed
     return true;
+}
+
+/* One IEM spatial parameter command; the ids are the 0x12000 block of
+ * NEURAX-FX/ViPERFX_RE, shared with the root-mode effect. */
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setIemParameter(JNIEnv *env, jobject obj, jlong self, jint param, jint v1, jint v2, jint v3)
+{
+    DECLARE_WRAPPER_B
+    if (wrapper->iemBridge == nullptr)
+        return false;
+    return iem_bridge_apply(wrapper->iemBridge, param, v1, v2, v3) != 0;
 }
 
 /* ViPER extras post-chain in the ViPER4Android relative order (FET comp ->
@@ -356,6 +376,8 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt16(JN
                 wrapper->loudnessCorrection->processInterleaved(tmp.data(), frames);
             if (lufsEnabled)
                 lufs_normalizer_process_interleaved(wrapper->lufsNormalizer, tmp.data(), frames);
+            if (wrapper->iemBridge)
+                iem_bridge_process(wrapper->iemBridge, tmp.data(), frames);
             for (size_t i = 0; i < frames * 2; ++i)
             {
                 float v = tmp[i] * 32768.0f;
@@ -412,6 +434,8 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt16(JN
             wrapper->loudnessCorrection->processInterleaved(tmp.data(), frames);
         if (lufsEnabled)
             lufs_normalizer_process_interleaved(wrapper->lufsNormalizer, tmp.data(), frames);
+        if (wrapper->iemBridge)
+            iem_bridge_process(wrapper->iemBridge, tmp.data(), frames);
         for (size_t i = 0; i < frames * 2; ++i)
         {
             float v = tmp[i] * 32768.0f;
@@ -565,6 +589,11 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processFloat(JN
         if (wrapper->lufsNormalizer && wrapper->lufsNormalizer->enabled)
             lufs_normalizer_process_interleaved(wrapper->lufsNormalizer, input + offset, inputLength / 2);
 
+        /* The IEM spatial renderer runs last: it is a full stereo renderer
+         * with its own output gain and limiter, and it bypasses itself. */
+        if (wrapper->iemBridge)
+            iem_bridge_process(wrapper->iemBridge, input + offset, inputLength / 2);
+
         env->ReleaseFloatArrayElements(inputObj, input, 0);
         return;
     }
@@ -615,6 +644,13 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processFloat(JN
     if (wrapper->lufsNormalizer && wrapper->lufsNormalizer->enabled)
     {
         lufs_normalizer_process_interleaved(wrapper->lufsNormalizer, output, inputLength / 2);
+    }
+
+    /* The IEM spatial renderer runs last: it is a full stereo renderer with
+     * its own output gain and limiter, and it bypasses itself. */
+    if (wrapper->iemBridge)
+    {
+        iem_bridge_process(wrapper->iemBridge, output, inputLength / 2);
     }
 
     env->ReleaseFloatArrayElements(inputObj, input, JNI_ABORT);

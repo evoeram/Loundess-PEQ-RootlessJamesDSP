@@ -223,6 +223,32 @@ carried above 14 kHz by a pure delay at their own onset, level held at the
 10 to 13 kHz average, over a tanh crossfade) follows the method of
 REXA-Player, https://github.com/RestleSSOtaKU/REXA-Player (android_core/src/hrir.rs).
 
+IEM spatial audio
+-----------------
+Files:
+  app/src/main/cpp/iemdsp/
+  docs/iem-upstream-attribution.md
+
+The spatial renderer (Stereo, Multi, Granular and Halo 7.1 encoders into
+ACN/SN3D ambisonics, manual scene rotation, binaural decoding through the
+Neumann KU 100 dummy head, 23 headphone equalisation responses, output
+limiting, and the Halo Downmix fold) is vendored from NEURAX-FX/ViPERFX_RE,
+https://github.com/NEURAX-FX/ViPERFX_RE (Copyright (c) NEURAX08 and
+contributors), IEMDSP directory, and adapted to this repository's effect
+hosts through a small C bridge (iemdsp/bridge) that follows the parameter
+block 0x12000..0x12103 of that project. Its root-daemon and AIDL-driver
+infrastructure is intentionally not used; the renderer runs inside this
+repository's own effect chain.
+
+The vendored library carries the GNU General Public License v3.0 or later:
+the engine derives from the IEM Plug-in Suite,
+https://git.iem.at/audioplugins/IEMPluginSuite (commit 39de1dd5), whose
+upstream files keep their headers; the KU 100 impulse responses come from the
+Bernschuetz (2013) far field compilation, the headphone EQ responses ship
+with the suite, and the Halo part is ViPERFX_RE's own clean-room
+reconstruction. Full provenance, citations and the pinned dialog.net hash:
+docs/iem-upstream-attribution.md and app/src/main/cpp/iemdsp/upstream/UPSTREAM.md.
+
 The engine port and this port remain under the GNU General Public License
 v3.0, like the rest of this repository.
 

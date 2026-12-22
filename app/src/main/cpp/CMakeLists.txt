@@ -9,13 +9,14 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffunction-sections -fdata-sections -Ofast -
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -ffunction-sections -fdata-sections -Ofast -ftree-vectorize -DDEBUG")
 
 # Declares and names the project.
-project(jamesdsp LANGUAGES C)
+project(jamesdsp LANGUAGES C CXX)
 project(jamesdsp-wrapper LANGUAGES CXX)
 
 include(libcrashlytics-connector/CMakeLists.txt)
 include(libjdspimptoolbox/CMakeLists.txt)
 include(libjamesdsp-wrapper/CMakeLists.txt)
 include(libsofareader/CMakeLists.txt)
+include(iemdsp/CMakeLists.txt)
 
 file(GLOB_RECURSE LIBJAMESDSP_SOURCE_FILES CONFIGURE_DEPENDS
         ${CMAKE_CURRENT_LIST_DIR}/libjamesdsp/Main/libjamesdsp/jni/jamesdsp/jdsp/*.c
@@ -70,7 +71,7 @@ target_compile_options(jamesdsp_effect PRIVATE -O2 -std=gnu11 -ffunction-section
 target_include_directories(jamesdsp_effect PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/libjamesdsp/Main/libjamesdsp/jni/jamesdsp/
         ${CMAKE_CURRENT_SOURCE_DIR}/libjamesdsp/Main/libjamesdsp/jni/jamesdsp/jdsp/)
-target_link_libraries(jamesdsp_effect ${log-lib})
+target_link_libraries(jamesdsp_effect ${log-lib} iemdsp)
 
 # bionic registers a loaded library under its soname, not under the path it
 # was opened from. The module deploys this library as libjamesdsp.so and the
