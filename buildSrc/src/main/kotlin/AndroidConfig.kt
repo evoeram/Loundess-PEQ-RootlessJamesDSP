@@ -4,8 +4,8 @@ object AndroidConfig {
     const val compileSdk = 35
     const val targetSdk = 35
 
-    const val versionName = "1.6.29"
-    const val versionCode = 72
+    const val versionName = "1.6.30"
+    const val versionCode = 73
 
     const val kotlinVersion = "2.1.0"
     const val kspVersion = "2.1.0-1.0.29"
