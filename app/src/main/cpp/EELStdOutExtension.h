@@ -4,6 +4,10 @@
 typedef void (*stdOutHandler)(const char*, void*);
 
 extern void setStdOutHandler(stdOutHandler funcPtr, void* userData);
+// Clears the handler only if it was installed with this userData. Returns 1 if it was cleared.
+// (Adapted from RootlessViPER4Android a5e1a278: a freed engine must not clear
+// a handler the newer engine already installed.)
+extern int clearStdOutHandlerIfOwner(void* userData);
 extern int isStdOutHandlerSet();
 
 #endif // EELSTDOUTEXTENSION_H

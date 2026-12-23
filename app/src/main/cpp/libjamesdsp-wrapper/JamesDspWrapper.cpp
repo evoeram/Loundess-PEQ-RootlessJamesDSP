@@ -213,7 +213,9 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_free(JNIEnv *en
 
     LOGD("JamesDspWrapper::dtor: freeing memory allocated at %lx", (long)self);
 
-    setStdOutHandler(nullptr, nullptr);
+    // The handler is shared by the whole process; a newer engine may have
+    // taken it. (Adapted from RootlessViPER4Android a5e1a278.)
+    clearStdOutHandlerIfOwner(wrapper);
 
     JamesDSPFree(dsp);
     free(dsp);
