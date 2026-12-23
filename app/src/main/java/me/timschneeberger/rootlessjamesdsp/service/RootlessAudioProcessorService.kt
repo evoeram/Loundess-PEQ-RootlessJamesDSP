@@ -53,6 +53,8 @@ import me.timschneeberger.rootlessjamesdsp.voiceisolation.PlaybackBufferAdapter
 import me.timschneeberger.rootlessjamesdsp.flavor.CrashlyticsImpl
 import me.timschneeberger.rootlessjamesdsp.utils.RealtimeAffinity
 import me.timschneeberger.rootlessjamesdsp.interop.JamesDspLocalEngine
+import me.timschneeberger.rootlessjamesdsp.recording.ProcessedRecording
+import me.timschneeberger.rootlessjamesdsp.recording.RecordingState
 import me.timschneeberger.rootlessjamesdsp.interop.ProcessorMessageHandler
 import me.timschneeberger.rootlessjamesdsp.model.IEffectSession
 import me.timschneeberger.rootlessjamesdsp.model.preference.AudioEncoding
@@ -256,6 +258,22 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     // The processing thread sleeps here while idle and is poked when that may have changed
     private val idleGate = IdleGate()
 
+    // Saves the processed audio to a file while the user has a recording
+    // going. (Port 890a0469.)
+    private val recording by lazy {
+        ProcessedRecording(this) {
+            // The notification shows the stop-recording button while active
+            runCatching {
+                if (loopbackCapture)
+                    ServiceNotificationHelper.pushLoopbackNotification(applicationContext)
+                else
+                    ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions)
+            }
+            // A sleeping idle wait has to see a recording start or end
+            idleGate.poke()
+        }
+    }
+
     // Exclude restricted apps flag
     private var excludeRestrictedSessions = false
 
@@ -297,6 +315,10 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // Listens for the screens' record requests and repairs recordings an
+        // earlier run left behind. (Port 890a0469.)
+        recording.attach()
 
         // Get reference to system services
         // Важно: MediaProjectionManager должен использовать applicationContext,
@@ -398,6 +420,12 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 stopSelf()
                 return START_NOT_STICKY
             }
+            // The notification's Stop-recording button. Stops only the file;
+            // the capture keeps going. (Port 890a0469.)
+            RecordingState.ACTION_NOTIFICATION_STOP -> {
+                recording.stop()
+                return START_STICKY
+            }
         }
 
         if (isRunning) {
@@ -471,6 +499,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         loopbackClient?.stop()
         loopbackClient = null
         stopRecording()
+        // Finish the file and stop listening for requests. Waits on the main
+        // thread, so its timeout is the shorter one. (Port 890a0469.)
+        try { recording.close() } catch (ex: Exception) { Timber.e(ex, "Failed to close the recording") }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             clearPreferredUsbMixer()
         }
@@ -857,6 +888,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             preferences.get<String>(R.string.key_audioformat_encoding).toIntOrNull() ?: 1
         )
         val sampleRate = if (loopbackCapture) LoopbackCaptureUserService.SAMPLE_RATE else determineSamplingRate()
+        // A running recording cannot follow a rate change; it is stopped and
+        // saved as it is. (Port 890a0469.)
+        recording.onPipelineStarting(sampleRate)
         val requestedEncodingFormat = when (requestedEncoding) {
             AudioEncoding.PcmShort -> AudioFormat.ENCODING_PCM_16BIT
             else -> AudioFormat.ENCODING_PCM_FLOAT
@@ -1170,7 +1204,12 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                             // capture keeps running, so the first non-silent
                             // block below resumes playback without losing it.
                             val bufferSecs = samples / 2.0 / sampleRate
-                            if (updateSilenceGate(suspendOnIdle && isDigitallySilentShort(shortBuffer, samples), bufferSecs)) {
+                            // While a recording runs the gate must not skip
+                            // the chain: the file is fed from the output step,
+                            // so a skipped stretch would be missing from it
+                            // and a 60 s pause would save as 20 s. The silence
+                            // is recorded as silence instead. (Port 3f022e24.)
+                            if (updateSilenceGate(suspendOnIdle && !RecordingState.isActive && isDigitallySilentShort(shortBuffer, samples), bufferSecs)) {
                                 if (!bufferGated) {
                                     bufferGated = true
                                     if (track.playState != AudioTrack.PLAYSTATE_STOPPED)
@@ -1241,7 +1280,10 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                             // capture keeps running, so the first non-silent
                             // block below resumes playback without losing it.
                             val bufferSecs = samples / 2.0 / sampleRate
-                            if (updateSilenceGate(suspendOnIdle && isDigitallySilentFloat(floatBuffer, samples), bufferSecs)) {
+                            // Same as the short path: a recording keeps the
+                            // gate open so the file holds the whole timeline.
+                            // (Port 3f022e24.)
+                            if (updateSilenceGate(suspendOnIdle && !RecordingState.isActive && isDigitallySilentFloat(floatBuffer, samples), bufferSecs)) {
                                 if (!bufferGated) {
                                     bufferGated = true
                                     if (track.playState != AudioTrack.PLAYSTATE_STOPPED)
@@ -1571,6 +1613,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         shortBuffer: ShortArray,
         packedBuffer: ByteBuffer,
     ): Int {
+        // What the recording gets is exactly what goes to the track.
+        // (Port 890a0469.)
+        recording.tap(samples, 0, sampleCount)
         return when (outputEncoding) {
             AudioFormat.ENCODING_PCM_FLOAT ->
                 track.write(samples, 0, sampleCount, AudioTrack.WRITE_BLOCKING)
@@ -1601,6 +1646,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         floatBuffer: FloatArray,
         packedBuffer: ByteBuffer,
     ): Int {
+        // What the recording gets is exactly what goes to the track, handed
+        // over after the smooth-volume shaping. (Port 890a0469.)
+        recording.tap(samples, 0, sampleCount)
         return when (outputEncoding) {
             AudioFormat.ENCODING_PCM_16BIT ->
                 track.write(samples, 0, sampleCount, AudioTrack.WRITE_BLOCKING)

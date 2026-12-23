@@ -11,5 +11,12 @@
         <service
             android:name="me.timschneeberger.rootlessjamesdsp.flavor.updates.SessionInstallerService"
             android:exported="false" />
+
+        <!-- Only exists while "Record processed audio" is writing a file. (Port f8804cfb.) -->
+        <service
+            android:name="me.timschneeberger.rootlessjamesdsp.service.RootRecordingService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
     </application>
 </manifest>

@@ -59,8 +59,13 @@ import me.timschneeberger.rootlessjamesdsp.interop.JamesDspWrapper
 import me.timschneeberger.rootlessjamesdsp.model.ProcessorMessage
 import me.timschneeberger.rootlessjamesdsp.model.preset.Preset
 import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
+import me.timschneeberger.rootlessjamesdsp.recording.PendingRecordings
+import me.timschneeberger.rootlessjamesdsp.recording.RecordingMenu
+import me.timschneeberger.rootlessjamesdsp.recording.RecordingState
+import me.timschneeberger.rootlessjamesdsp.recording.RootRecordingFlow
 import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootAudioProcessorService
+import me.timschneeberger.rootlessjamesdsp.service.RootRecordingService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.Result
@@ -103,6 +108,9 @@ class MainActivity : BaseActivity() {
     /* Rootless version */
     private lateinit var mediaProjectionManager: MediaProjectionManager
     private lateinit var capturePermissionLauncher: ActivityResultLauncher<Intent>
+    // Root recording: microphone permission, then the screen capture consent (port f8804cfb)
+    private lateinit var recordPermissionLauncher: ActivityResultLauncher<String>
+    private lateinit var recordCaptureLauncher: ActivityResultLauncher<Intent>
 
     /* Root version */
     private var hasLoadFailed = false
@@ -145,8 +153,11 @@ class MainActivity : BaseActivity() {
                     if(isRootless())
                         binding.powerToggle.isToggled = true
                 }
+                // The menu entry renames itself while a recording runs
+                RecordingState.ACTION_CHANGED -> RecordingMenu.refresh(binding.bar.menu)
             }
         }
+
     }
 
     @SuppressLint("BatteryLife")
@@ -242,8 +253,18 @@ class MainActivity : BaseActivity() {
         if(isPlugin() || (isRoot() && !app.isEnhancedProcessing))
             binding.bar.menu.removeItem(R.id.action_blocklist)
 
+        RecordingMenu.refresh(binding.bar.menu)
+
         binding.bar.setOnMenuItemClickListener { arg0 ->
             when (arg0.itemId) {
+                R.id.action_record_processed -> {
+                    // Rooted: recording goes through its own capture service
+                    if (SdkCheck.isQ && isRoot())
+                        onRootRecordClicked()
+                    else
+                        RecordingMenu.onClick(this, SdkCheck.isQ && processorService is RootlessAudioProcessorService)
+                    true
+                }
                 R.id.action_blocklist -> {
                     if(!app.isEnhancedProcessing && isRoot()) {
                         showAlert(
@@ -288,9 +309,14 @@ class MainActivity : BaseActivity() {
         IntentFilter(Constants.ACTION_SERVICE_STOPPED).apply {
             addAction(Constants.ACTION_SERVICE_STARTED)
             addAction(Constants.ACTION_PRESET_LOADED)
+            addAction(RecordingState.ACTION_CHANGED)
             registerLocalReceiver(broadcastReceiver, this)
         }
         registerLocalReceiver(processorMessageReceiver, IntentFilter(Constants.ACTION_PROCESSOR_MESSAGE))
+
+        // Finish recordings an earlier run left behind, even if processing is
+        // not switched on again soon. (Port 9d0bdd7d.)
+        PendingRecordings.recoverInBackground(this)
 
         // Rootless: don't toggle on click, we handle that in the onClickListener
         binding.powerToggle.toggleOnClick = false
@@ -363,6 +389,30 @@ class MainActivity : BaseActivity() {
         if (SdkCheck.isQ && isRootless()) {
             if (intent.getBooleanExtra(EXTRA_FORCE_SHOW_CAPTURE_PROMPT, false)) {
                 requestCapturePermission()
+            }
+        }
+
+        // Root: recording the processed sound takes the audio recording
+        // permission and the screen capture consent, asked for when a
+        // recording is started. (Port f8804cfb.)
+        if (SdkCheck.isQ && isRoot()) {
+            recordPermissionLauncher = registerForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) askRecordingCapture()
+                else toast(getString(R.string.record_root_needs_microphone))
+            }
+            recordCaptureLauncher = registerForActivityResult(
+                ActivityResultContracts.StartActivityForResult()
+            ) { result ->
+                val data = result.data
+                if (result.resultCode == RESULT_OK && data != null) {
+                    try { RootRecordingService.start(this, data) }
+                    catch (ex: Exception) {
+                        Timber.e(ex, "Could not start the recording service")
+                        toast(getString(R.string.record_failed_start))
+                    }
+                }
             }
         }
 
@@ -663,9 +713,36 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    /** The rooted app's "Record processed audio": ask for what is missing, then start the service. (Port f8804cfb.) */
     @RequiresApi(Build.VERSION_CODES.Q)
-    fun requestCapturePermission() {
-        // Direct Mode and Shizuku loopback do not use MediaProjection.
+    private fun onRootRecordClicked() {
+        // (Adapted from RootlessViPER4Android 929e77a: our PluginState has no
+        // Outdated state — the version-mismatch case is Unsupported)
+        val engine = JamesDspRemoteEngine.isPluginInstalled()
+        val processing = prefsApp.get<Boolean>(R.string.key_powered_on) &&
+                (engine == JamesDspRemoteEngine.PluginState.Available)
+        when (RootRecordingFlow.next(RecordingState.isActive, RootRecordingService.running, processing, hasRecordPermission())) {
+            RootRecordingFlow.Step.STOP -> sendLocalBroadcast(Intent(RecordingState.ACTION_REQUEST_STOP))
+            RootRecordingFlow.Step.WAIT -> {}
+            RootRecordingFlow.Step.NEEDS_PROCESSING -> toast(getString(R.string.record_needs_processing))
+            RootRecordingFlow.Step.ASK_MICROPHONE -> recordPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            RootRecordingFlow.Step.ASK_PROJECTION -> askRecordingCapture()
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun askRecordingCapture() {
+        try {
+            recordCaptureLauncher.launch(mediaProjectionManager.createScreenCaptureIntent())
+        }
+        catch (ex: ActivityNotFoundException) {
+            toast(getString(R.string.error_projection_api_missing))
+            Timber.e(ex)
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    fun requestCapturePermission() {        // Direct Mode and Shizuku loopback do not use MediaProjection.
         val currentMode = prefsApp.get<String>(R.string.key_processing_mode).toIntOrNull()
         val isDirectMode = currentMode == 2 // ProcessingMode.DIRECT.value
         val privilegedLoopback = prefsApp.get<Boolean>(R.string.key_privileged_loopback)

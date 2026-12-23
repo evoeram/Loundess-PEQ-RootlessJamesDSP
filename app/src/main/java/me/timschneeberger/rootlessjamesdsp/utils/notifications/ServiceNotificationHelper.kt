@@ -19,6 +19,7 @@ import me.timschneeberger.rootlessjamesdsp.activity.EngineLauncherActivity
 import me.timschneeberger.rootlessjamesdsp.activity.MainActivity
 import me.timschneeberger.rootlessjamesdsp.model.IEffectSession
 import me.timschneeberger.rootlessjamesdsp.receiver.PowerStateReceiver
+import me.timschneeberger.rootlessjamesdsp.recording.RecordingState
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.getAppName
@@ -155,6 +156,23 @@ object ServiceNotificationHelper: KoinComponent {
         )
         .setOngoing(true)
         .apply {
+            // While a recording is running its stop button takes the place of
+            // the usual stop-capture one: stopping capture is implied by
+            // stopping the recording, and a second tap would lose the file.
+            // (Port 890a0469.)
+            if(isRootless() && RecordingState.isActive)
+                addAction(NotificationCompat.Action(
+                    0,
+                    context.getString(R.string.action_stop_recording),
+                    PendingIntent.getService(
+                        context,
+                        0,
+                        Intent(context, RootlessAudioProcessorService::class.java).apply {
+                            action = RecordingState.ACTION_NOTIFICATION_STOP
+                        },
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                ))
             if(isRootless())
                 addAction(createStopAction(context))
             else
