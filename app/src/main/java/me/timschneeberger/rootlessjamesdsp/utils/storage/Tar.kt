@@ -1,13 +1,10 @@
 package me.timschneeberger.rootlessjamesdsp.utils.storage
 
-import android.content.Context
 import android.system.ErrnoException
 import org.kamranzafar.jtar.TarEntry
 import org.kamranzafar.jtar.TarHeader
 import org.kamranzafar.jtar.TarInputStream
 import org.kamranzafar.jtar.TarOutputStream
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import timber.log.Timber
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -28,7 +25,7 @@ object Tar {
      * @throws FileNotFoundException if file already exists as a directory or cannot be created for other reasons
      * @throws SecurityException if write access is denied
      */
-    class Composer: AutoCloseable, KoinComponent {
+    class Composer: AutoCloseable {
         constructor(outputStream: OutputStream) {
             stream = TarOutputStream(outputStream)
         }
@@ -37,7 +34,6 @@ object Tar {
             stream = TarOutputStream(file)
         }
 
-        private val context: Context by inject()
         private val stream: TarOutputStream
 
         var metadata = mutableMapOf<String, String>()
@@ -61,15 +57,26 @@ object Tar {
         }
 
         override fun close() {
-            add(
-                File(context.cacheDir, FILE_METADATA).apply {
-                    writeText(
-                        metadata
-                            .map { "${it.key}=${it.value}" }
-                            .joinToString("\n")
+            // Straight from memory: a file under a fixed name in the cache
+            // would let two archives written at once swap their metadata.
+            // (Port 6cf95173.)
+            val bytes = metadata
+                .map { "${it.key}=${it.value}" }
+                .joinToString("\n")
+                .toByteArray()
+            stream.putNextEntry(
+                TarEntry(
+                    TarHeader.createHeader(
+                        FILE_METADATA,
+                        bytes.size.toLong(),
+                        System.currentTimeMillis() / 1000,
+                        false,
+                        420 // 0644
                     )
-                }
+                )
             )
+            stream.write(bytes)
+            stream.flush()
             stream.close()
         }
     }

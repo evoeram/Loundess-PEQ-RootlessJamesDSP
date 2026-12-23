@@ -208,6 +208,17 @@ open class MainApplication : Application(), SharedPreferences.OnSharedPreference
         // Depends on Koin
         profileManager = ProfileManager()
 
+        // A backup job queued before the battery condition existed gets it
+        // once; off the main thread because it touches the work database.
+        // (Port 8fa81fcc.)
+        Thread {
+            try {
+                me.timschneeberger.rootlessjamesdsp.backup.BackupCreatorJob.applyBatteryConstraintOnce(this)
+            } catch (t: Throwable) {
+                Timber.e(t)
+            }
+        }.apply { name = "BackupJobUpdate" }.start()
+
         if(!BuildConfig.FOSS_ONLY) {
             // Soft-disable crashlytics in debug mode by default on each launch
             if (BuildConfig.DEBUG) {

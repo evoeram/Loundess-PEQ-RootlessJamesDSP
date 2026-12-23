@@ -83,10 +83,9 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
                         Timber.d("Saving included liveprog script state from '$path'")
 
                         c.metadata[META_LIVEPROG_INCLUDED] = true.toString()
-                        File(ctx.cacheDir, FILE_LIVEPROG).let {
-                            liveprogFile.copyTo(it, overwrite = true)
-                            c.add(it)
-                        }
+                        // Straight from the script: a copy under a fixed name in
+                        // the cache would be shared by every save at once. (Port 6cf95173.)
+                        c.add(liveprogFile, FILE_LIVEPROG)
                     }
                 }
             }
@@ -128,9 +127,16 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
         fun load(ctx: Context, stream: InputStream): PresetMetadata {
             Timber.d("Loading preset from stream")
 
-            val targetFolder = File(ctx.cacheDir, "preset")
+            // A work folder of its own per load: a load that failed part way
+            // used to leave its files in the shared folder and the next good
+            // load found them there, copying in settings the new preset never
+            // had. (Port 4e29b8b8.)
+            val targetFolder = File(ctx.cacheDir, "preset_" + System.nanoTime())
             val metadata = Tar.Reader(stream, ::isKnownEntry).extract(targetFolder)
-            metadata ?: throw Exception(ctx.getString(R.string.filelibrary_corrupted))
+            if(metadata == null) {
+                targetFolder.deleteRecursively()
+                throw Exception(ctx.getString(R.string.filelibrary_corrupted))
+            }
 
             if(metadata[BackupManager.META_IS_BACKUP]?.toBoolean() == true) {
                 Timber.e("This is a backup file, not a preset file")
@@ -195,6 +201,9 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
             // clean up
             targetFolder.deleteRecursively()
 
+            // The copied settings files must win over any stale in-memory
+            // preference copy before the cards are rebuilt. (Port 5fa00815.)
+            ctx.reloadPreferenceFiles()
             ctx.broadcastPresetLoadEvent()
 
             return metadata.toMutableMap()
