@@ -464,7 +464,13 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt16(JN
         const bool extrasOn = extrasActive(wrapper);
         /* Tape is called while enabled and while draining its fade-out. */
         const bool tapeOn = wrapper->tape && tape_is_active(wrapper->tape);
-        if (peqEnabled || deqActive || loudEnabled || lufsEnabled || extrasOn || tapeOn)
+        /* (Fix) Spatial audio was silent on the 16-bit path: the IEM renderer
+         * was invoked inside this block but missing from its gate, so with
+         * IEM as the only active effect the whole post-chain was skipped.
+         * Privileged loopback always runs 16-bit, which is where it showed. */
+        const bool iemOn = iem_bridge_active(wrapper->iemBridge) != 0;
+        if (peqEnabled || deqActive || loudEnabled || lufsEnabled || extrasOn || tapeOn || iemOn ||
+    wrapper->monoDownmix)
         {
             size_t frames = inputLength / 2;
             if (wrapper->pcm16Scratch.size() < frames * 2)
@@ -524,7 +530,10 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt16(JN
     const bool extrasOn = extrasActive(wrapper);
     /* Tape is called while enabled and while draining its fade-out. */
     const bool tapeOn = wrapper->tape && tape_is_active(wrapper->tape);
-    if (peqEnabled || deqActive || loudEnabled || lufsEnabled || extrasOn || tapeOn)
+    /* (Fix) Same gate as above: IEM must be counted as active here too. */
+    const bool iemOn = iem_bridge_active(wrapper->iemBridge) != 0;
+    if (peqEnabled || deqActive || loudEnabled || lufsEnabled || extrasOn || tapeOn || iemOn ||
+    wrapper->monoDownmix)
     {
         size_t frames = inputLength / 2;
         if (wrapper->pcm16Scratch.size() < frames * 2)
