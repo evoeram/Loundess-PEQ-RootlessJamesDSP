@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.activity.EngineLauncherActivity
+import me.timschneeberger.rootlessjamesdsp.globalfx.GlobalPower
 import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
@@ -36,7 +37,9 @@ object EngineUtils : KoinComponent {
         sdkAbove(Build.VERSION_CODES.Q) {
             // Rootless
             if (!isOn)
-                RootlessAudioProcessorService.stop(this)
+                // Global mode has its own capture service; stopping must go to
+                // the one that is actually running. (Port 3cc69418.)
+                GlobalPower.stopRootless(this)
             else
                 launchService(activityStarter)
         }

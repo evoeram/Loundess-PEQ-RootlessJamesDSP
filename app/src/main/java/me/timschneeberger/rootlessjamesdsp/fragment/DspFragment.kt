@@ -311,6 +311,9 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         // Catch enable changes made outside this fragment's SharedPreferences
         // instance (service process, preset/profile loads).
         applyEffectCardOrder()
+        // The notice shown while global mode (not this screen's engine) does
+        // the processing. (Port 3cc69418.)
+        me.timschneeberger.rootlessjamesdsp.globalfx.GlobalCardUi.bindNotice(this, binding.globalModeNotice)
     }
 
     /**

@@ -8,6 +8,7 @@ import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.activity.EngineLauncherActivity
 import me.timschneeberger.rootlessjamesdsp.service.RootAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.PermissionExtensions.hasProjectMediaAppOp
+import me.timschneeberger.rootlessjamesdsp.globalfx.GlobalPower
 import me.timschneeberger.rootlessjamesdsp.utils.isRoot
 import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.notifications.ServiceNotificationHelper
@@ -25,6 +26,11 @@ class BootCompletedReceiver : BroadcastReceiver(), KoinComponent {
             return
 
         if(isRootless()) {
+            // Global mode runs its own capture service; the engine launcher is
+            // not involved. (Port 3cc69418.)
+            if (GlobalPower.onBoot(context, preferences.get<Boolean>(R.string.key_autostart_prompt_at_boot)))
+                return
+
             if (!preferences.get<Boolean>(R.string.key_autostart_prompt_at_boot)) {
                 // Уведомление состояния висит всегда, даже когда автостарт отключён
                 ServiceNotificationHelper.pushDisabledNotification(context)

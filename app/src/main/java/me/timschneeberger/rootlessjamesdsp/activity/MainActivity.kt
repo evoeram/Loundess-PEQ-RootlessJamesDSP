@@ -67,6 +67,7 @@ import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootRecordingService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
+import me.timschneeberger.rootlessjamesdsp.globalfx.GlobalPower
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.Result
 import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
@@ -334,7 +335,8 @@ class MainActivity : BaseActivity() {
                 if(SdkCheck.isQ && isRootless()) {
                     if (binding.powerToggle.isToggled) {
                         // Currently on, let's turn it off
-                        RootlessAudioProcessorService.stop(this@MainActivity)
+                        // Global mode runs its own capture service. (Port 3cc69418.)
+                        GlobalPower.stopRootless(this@MainActivity)
                         binding.powerToggle.isToggled = false
                         // Сохраняем состояние power off в prefs.
                         // Без этого key_powered_on остаётся true, и ProfileManager
@@ -688,7 +690,8 @@ class MainActivity : BaseActivity() {
     private fun bindProcessorService() {
         if (isRootless()) {
             sdkAbove(Build.VERSION_CODES.Q) {
-                Intent(this, RootlessAudioProcessorService::class.java).also { intent ->
+                // Global mode binds its own service when it is the one running. (Port 3cc69418.)
+                Intent(this, GlobalPower.serviceClass(this)).also { intent ->
                     val ret = bindService(intent, processorServiceConnection, 0)
                     // Service not active
                     if (!ret)
@@ -742,7 +745,11 @@ class MainActivity : BaseActivity() {
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    fun requestCapturePermission() {        // Direct Mode and Shizuku loopback do not use MediaProjection.
+    fun requestCapturePermission() {
+        // Global mode has its own service; it does not need the prompt. (Port 3cc69418.)
+        if (GlobalPower.startIfGlobal(this)) return
+
+        // Direct Mode and Shizuku loopback do not use MediaProjection.
         val currentMode = prefsApp.get<String>(R.string.key_processing_mode).toIntOrNull()
         val isDirectMode = currentMode == 2 // ProcessingMode.DIRECT.value
         val privilegedLoopback = prefsApp.get<Boolean>(R.string.key_privileged_loopback)

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.view.Menu
 import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
+import me.timschneeberger.rootlessjamesdsp.globalfx.GlobalMode
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
@@ -47,8 +48,9 @@ object RecordingMenu {
     fun onClick(context: Context, capturing: Boolean) {
         when {
             RecordingState.isActive -> context.sendLocalBroadcast(Intent(RecordingState.ACTION_REQUEST_STOP))
-            // (Adapted from RootlessViPER4Android 929e77a: the Global-mode guard
-            // is left out — our fork has no global mode)
+            // A recording needs the per-session pipeline; global mode runs its
+            // own capture the file cannot tap into. (Port 3cc69418.)
+            GlobalMode.isOn(context) -> context.toast(R.string.record_unavailable_global)
             !capturing -> context.toast(R.string.record_needs_processing)
             else -> context.sendLocalBroadcast(Intent(RecordingState.ACTION_REQUEST_START))
         }

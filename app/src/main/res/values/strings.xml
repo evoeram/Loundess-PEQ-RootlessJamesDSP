@@ -1198,6 +1198,9 @@
     <string name="record_nothing_to_save">Nothing was recorded.</string>
     <string name="record_root_capture_lost">The recording stopped because the sound could not be captured any more.</string>
     <string name="record_root_needs_microphone">Recording needs the audio recording permission. It is only used to take the sound that is playing, never the microphone.</string>
+    <string name="voice_isolation_unavailable_global">Off in global mode: Android\'s audio effect cannot run the speech model. Your settings are kept.</string>
+        <string name="section_info_tap_hint">Tap to learn what this section does</string>
+    <string name="record_unavailable_global">Recording is not available in global mode.</string>
     <string name="record_root_silent_hint">No sound has come in for a few seconds, although something is playing. Some apps, such as Spotify, do not let their sound be recorded this way, so the file may stay silent.</string>
     <string name="record_saved">Recording saved in Music/ViPER4Android.</string>
     <string name="record_saved_gaps">Recording saved, but about %1$.1f seconds of sound were skipped because the storage was too slow.</string>

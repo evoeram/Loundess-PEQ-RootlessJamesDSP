@@ -255,6 +255,15 @@
                 android:value=".activity.MatchEqActivity" />
         </activity>
 
+        <!-- Rootless global mode. dataSync, whose permission is already declared
+             above for backups, so this adds no permission. Never started unless
+             the user switches global mode on. (Port 3cc69418.) -->
+        <service
+            android:name=".globalfx.GlobalEffectService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <activity
             android:name=".activity.AppCompatibilityActivity"
             android:exported="false"

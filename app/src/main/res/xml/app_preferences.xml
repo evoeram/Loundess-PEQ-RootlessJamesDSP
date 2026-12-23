@@ -14,6 +14,16 @@
         app:icon="@drawable/ic_twotone_volume_up_24dp"
         app:fragment="me.timschneeberger.rootlessjamesdsp.fragment.settings.SettingsAudioFormatFragment" />
 
+    <!-- Global mode: one DynamicsProcessing effect for the whole device. Hidden
+         until the mode is switched on elsewhere; see GlobalMode. (Port 3cc69418.) -->
+    <Preference
+        app:key="@string/key_global_mode_screen"
+        app:title="@string/global_mode_header"
+        app:summary="@string/global_mode_header_summary"
+        app:icon="@drawable/ic_twotone_public_24dp"
+        app:isPreferenceVisible="false"
+        app:fragment="me.timschneeberger.rootlessjamesdsp.globalfx.GlobalModeSettingsFragment" />
+
     <Preference
         app:key="@string/key_device_profiles"
         app:title="@string/profiles_section_header"

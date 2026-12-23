@@ -338,6 +338,9 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
 
         updateIconState()
 
+        // Grey out what global mode cannot do on this card. (Port 5c2909a6.)
+        me.timschneeberger.rootlessjamesdsp.globalfx.GlobalCardUi.apply(this, args.getString(BUNDLE_PREF_NAME))
+
         preferenceManager.sharedPreferences?.registerOnSharedPreferenceChangeListener(listener)
         prefsApp.registerOnSharedPreferenceChangeListener(listenerApp)
     }

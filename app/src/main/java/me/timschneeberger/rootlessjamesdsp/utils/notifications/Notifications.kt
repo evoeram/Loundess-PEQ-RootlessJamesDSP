@@ -30,6 +30,9 @@ object Notifications {
     const val CHANNEL_SERVICE_STARTUP = "service_startup"
     const val ID_SERVICE_STARTUP = 4
 const val ID_ROOT_RECORDING = 5
+const val ID_GLOBAL_STATUS = 6
+const val ID_GLOBAL_ALERT = 7
+const val ID_GLOBAL_RESUME = 8
 
     /**
      * Notification channel and ids used by the backup/restore system.

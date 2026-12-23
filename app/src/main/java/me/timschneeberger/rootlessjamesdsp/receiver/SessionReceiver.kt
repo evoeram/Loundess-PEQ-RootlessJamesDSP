@@ -11,7 +11,9 @@ import me.timschneeberger.rootlessjamesdsp.session.rootless.RootlessSessionDatab
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.isPlugin
+import me.timschneeberger.rootlessjamesdsp.globalfx.GlobalPower
 import me.timschneeberger.rootlessjamesdsp.utils.isRoot
+import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import timber.log.Timber
 
 class SessionReceiver : BroadcastReceiver() {
@@ -38,6 +40,10 @@ class SessionReceiver : BroadcastReceiver() {
                     putExtras(intent)
                 }
         )
+
+        // Global mode tracks sessions on its own; the player announcement goes
+        // to its service instead of the engine launcher. (Port eb4700c3.)
+        if(isRootless()) GlobalPower.onSessionBroadcast(context, intent)
 
         if(isRoot()) {
             Intent(context, RootAudioProcessorService::class.java)
