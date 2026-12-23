@@ -234,6 +234,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.5.0")
+// Real org.json for JVM tests: android.jar only carries stubs (AutoEqDataClientTest). (Port 9034247f.)
+testImplementation("org.json:json:20240303")
 
     // AndroidX
     implementation("androidx.core:core-ktx:1.15.0")

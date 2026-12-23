@@ -79,6 +79,10 @@ object Constants {
     const val ACTION_BINAURAL_SET_READY = BuildConfig.APPLICATION_ID + ".action.binaural.SET_READY"
     const val ACTION_PRESET_LOADED = BuildConfig.APPLICATION_ID + ".action.preset.LOADED"
     const val ACTION_GRAPHIC_EQ_CHANGED = BuildConfig.APPLICATION_ID + ".action.preferences.graphiceq.CHANGED"
+    /** The graphic EQ was switched on from outside its card (Match EQ); the card should show it. (Port 63877116.) */
+    const val ACTION_GRAPHIC_EQ_SWITCHED_ON = BuildConfig.APPLICATION_ID + ".action.preferences.graphiceq.SWITCHED_ON"
+    /** Match EQ settings and curves. No card and no engine side: it writes into the graphic EQ. (Port f15413db.) */
+    const val PREF_MATCHEQ = "dsp_matcheq"
     /** Both EQ switches were set from outside their cards (graphic EQ to PEQ); the cards should reread them. */
     const val ACTION_EQ_SWITCHES_CHANGED = BuildConfig.APPLICATION_ID + ".action.preferences.eq.SWITCHES_CHANGED"
     const val ACTION_PARAMETRIC_EQ_CHANGED = BuildConfig.APPLICATION_ID + ".action.preferences.parametriceq.CHANGED"

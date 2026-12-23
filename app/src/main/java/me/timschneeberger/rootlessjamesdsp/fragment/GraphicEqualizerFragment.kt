@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.activity.GraphicEqualizerActivity
+import me.timschneeberger.rootlessjamesdsp.activity.MatchEqActivity
 import me.timschneeberger.rootlessjamesdsp.adapter.GraphicEqNodeAdapter
 import me.timschneeberger.rootlessjamesdsp.adapter.PeqFilterResultAdapter
 import me.timschneeberger.rootlessjamesdsp.contract.AutoEqSelectorContract
@@ -64,6 +65,7 @@ class GraphicEqualizerFragment : Fragment() {
             binding.add.isEnabled = !value
             binding.reset.isEnabled = !value
             binding.autoeq.isEnabled = !value
+            binding.match.isEnabled = !value
             binding.editString.isEnabled = !value
             binding.importFile?.isEnabled = !value
             binding.exportFile?.isEnabled = !value
@@ -75,6 +77,17 @@ class GraphicEqualizerFragment : Fragment() {
             result?.let {
                 adapter.nodes.deserialize(it)
                 save()
+            }
+        }
+
+    // Applies the Match EQ result and optionally switches the graphic EQ on. (Port 63877116.)
+    private val matchEqLauncher =
+        registerForActivityResult(MatchEqActivity.Contract()) { result ->
+            result?.let {
+                adapter.nodes.deserialize(it.graphicEq)
+                updateViewState()
+                save()
+                if (it.enable) switchOn()
             }
         }
 
@@ -238,6 +251,12 @@ class GraphicEqualizerFragment : Fragment() {
         binding.autoeq.setOnClickListener {
             editorDiscard()
             autoEqSelectorLauncher.launch(0)
+        }
+
+        // The Match EQ screen writes its result back through the contract. (Port 63877116.)
+        binding.match.setOnClickListener {
+            editorDiscard()
+            matchEqLauncher.launch(Unit)
         }
 
         // Импорт пресета GraphicEQ из текстового файла
@@ -453,6 +472,17 @@ class GraphicEqualizerFragment : Fragment() {
         binding.equalizerSurface.isVisible = collapsed
         binding.previewTitle.text =
             getString(if(collapsed) R.string.geq_preview else R.string.geq_preview_collapsed)
+    }
+
+    /** Match EQ switched the result on; the graphic EQ must be audible for it to be heard. (Port 63877116.) */
+    private fun switchOn() {
+        val ctx = requireContext()
+        ctx.getSharedPreferences(Constants.PREF_GEQ, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(getString(R.string.key_geq_enable), true)
+            .commit()
+        ctx.sendLocalBroadcast(Intent(Constants.ACTION_GRAPHIC_EQ_SWITCHED_ON))
+        ctx.sendLocalBroadcast(Intent(Constants.ACTION_PREFERENCES_UPDATED))
     }
 
     // apply(), not commit(): the node editor saves on every knob step, and commit() writes the
