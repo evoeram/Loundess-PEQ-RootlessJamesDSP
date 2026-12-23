@@ -51,10 +51,13 @@ object BackupFingerprint {
     /**
      * Backups to remove once the new one is safely written: everything past
      * the newest [keep], never the new one itself. Names carry the date, so
-     * name order is age order.
+     * name order is age order. A [keep] of 0 means unlimited: nothing goes.
      */
-    fun expired(names: List<String>, keep: Int, justWritten: String?): List<String> =
-        names.sortedDescending()
-            .drop(keep.coerceAtLeast(1))
+    fun expired(names: List<String>, keep: Int, justWritten: String?): List<String> {
+        if (keep <= 0)
+            return emptyList()
+        return names.sortedDescending()
+            .drop(keep)
             .filter { it != justWritten }
+    }
 }
