@@ -101,15 +101,16 @@ class LiveprogEditorActivity : BaseActivity() {
             override fun handleOnBackPressed() {
                 if(isDirty) {
                     this@LiveprogEditorActivity.showYesNoAlert(R.string.editor_save_prompt_title, R.string.editor_save_prompt) {
+                        // save() notifies the engine; closing without a saved
+                        // change needs no reload (ae94aa17, ffa8cde4)
                         if(it)
                             save()
-                        sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_RELOAD_LIVEPROG))
                         finish()
                         return@showYesNoAlert
                     }
                 }
                 else {
-                    sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_RELOAD_LIVEPROG))
+                    // Nothing changed: the engine keeps what it has compiled.
                     finish()
                 }
             }
@@ -216,10 +217,19 @@ class LiveprogEditorActivity : BaseActivity() {
         isDirty = false
     }
 
-    private fun save() {
+    /**
+     * Writes the script. A saved change has to reach the engine, which keeps
+     * the script it compiled earlier, so the reload notice goes out here and
+     * every way of saving (toolbar, back prompt) is covered. [run] sends its
+     * own after it has switched the card on. (Adapted from
+     * RootlessViPER4Android ae94aa17.)
+     */
+    private fun save(notify: Boolean = true) {
         parser.contents = codeView.text.toString()
-        parser.save()
+        val saved = parser.save()
         isDirty = false
+        if (saved && notify)
+            sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_RELOAD_LIVEPROG))
     }
 
     @SuppressLint("SetTextI18n")
@@ -229,7 +239,9 @@ class LiveprogEditorActivity : BaseActivity() {
 
     @SuppressLint("ApplySharedPref", "CommitPrefEdits")
     private fun run() {
-        save()
+        // The notice below is the one the engine acts on; saving must not send
+        // a second one first (ae94aa17).
+        save(notify = false)
 
         val path = parser.path
         path ?: return

@@ -599,7 +599,17 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                         nosR2RTolerance, nosR2RDeviationGrowth, nosR2RHarmony, nosR2RSerial,
                         nosR2RJitter, nosR2RAddHarmonics, nosR2RInvertPhase)
                     Constants.PREF_DDC -> setVdc(ddcEnabled, ddcFile)
-                    Constants.PREF_LIVEPROG -> setLiveprog(liveProgEnabled, liveprogFile)
+                    Constants.PREF_LIVEPROG ->
+                        // A script that is switched off is not compiled; that
+                        // costs a compile, its @init and a large memory clear
+                        // for nothing. A reload asked for on purpose from the
+                        // editor or the parameter screen (forced) still
+                        // compiles it, because those show the result.
+                        // (Adapted from RootlessViPER4Android 6db1c5b6.)
+                        if (!liveProgEnabled && Constants.PREF_LIVEPROG !in forceUpdateNamespaces)
+                            setLiveprogInternal(false, "", "")
+                        else
+                            setLiveprog(liveProgEnabled, liveprogFile)
                     Constants.PREF_SQUIG -> {
                         // Squig Live plugin: independent PEQ stored in the
                         // PREF_SQUIG namespace (key_squig_peq_*). Both main PEQ
